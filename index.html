@@ -1,0 +1,164 @@
+ 
+<!doctype html>
+<html lang="nl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forever You</title>
+<style>
+*{box-sizing:border-box}
+body{background:#101c2b;color:#f5f1e8;font:17px system-ui;margin:0}
+main{max-width:480px;margin:auto;padding:24px}
+header{text-align:center;color:#d9b77d}
+h1{font:40px Georgia;margin:8px}
+h2{font-size:23px}
+small,p{line-height:1.6}
+button,input,select,textarea{font:inherit;width:100%;padding:14px;border-radius:12px;margin:6px 0}
+button{background:#d9b77d;color:#101c2b;border:0;cursor:pointer;text-align:left}
+button.secondary{background:#243345;color:#fff;border:1px solid #536173}
+input,select,textarea{background:#243345;color:white;border:1px solid #738095}
+section{display:none}
+section.active{display:block}
+.note{font-size:13px;color:#b9c5d3}
+.entry{background:#243345;padding:15px;border-radius:12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+footer{text-align:center;margin-top:25px;color:#d9b77d;font-size:12px}
+</style>
+<main>
+<header>
+<svg width="190" viewBox="0 0 220 100" fill="none" stroke="#d9b77d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 72 C32 66 40 56 48 43 L68 25 Q76 21 78 27 L64 44 L101 36 Q112 34 110 40 L80 54 L66 66 Q48 85 12 89 M35 73 L56 59 M48 80 L68 66 M208 76 C190 68 180 56 168 48 L150 34 Q142 30 140 36 L151 50 L120 37 Q111 33 110 40 L140 58 L154 70 Q172 85 208 92 M185 76 L166 62 M25 42 A88 88 0 0 1 195 42"/>
+<circle cx="110" cy="40" r="3" fill="#d9b77d"/>
+</svg>
+<h1>Forever You</h1>
+<small>Your memories. Your voice. Your legacy.</small>
+</header>
+<section id="welcome" class="active">
+<h2>Jouw verhaal verdient een toekomst.</h2>
+<p>Bewaar herinneringen voor toekomstige generaties.</p>
+<button onclick="go('home')">Open de demo</button>
+<p class="note">Gebruik uitsluitend fictieve gegevens. Geen account, camera of echte AI.</p>
+</section>
+<section id="home">
+<h2>Welkom</h2>
+<button onclick="go('avatar')">Mijn digitale persoonlijkheid</button>
+<button onclick="go('interview')">Mijn opdrachten</button>
+<button onclick="go('moments')">Mijn levensmomenten</button>
+<button onclick="go('future')">Mijn toekomstboodschappen</button>
+<button onclick="go('family')">Mijn dierbaren</button>
+<button class="secondary" onclick="go('settings')">Instellingen en privacy</button>
+</section>
+<section id="avatar">
+<h2>Mijn digitale persoonlijkheid</h2>
+<p>Voorbeeldprofiel — echte avatargeneratie en videogesprekken zijn nog niet aangesloten.</p>
+<button onclick="go('interview')">Train mijn avatar</button>
+</section>
+<section id="interview">
+<h2>Mijn interviewer</h2>
+<label>Personage
+<select>
+<option>Vrouw</option>
+<option>Man</option>
+<option>Jongen (fictief)</option>
+<option>Meisje (fictief)</option>
+<option>Oudere vrouw</option>
+<option>Oudere man</option>
+<option>Afwisselend</option>
+</select>
+</label>
+<p id="question"></p>
+<textarea id="answer" placeholder="Fictief antwoord (optioneel)"></textarea>
+<button onclick="saveAnswer()">Bewaar testantwoord</button>
+<button class="secondary" onclick="next()">Volgende vraag / overslaan</button>
+<p class="note">Geen verplichtingen. Vooraf ingestelde vragen.</p>
+</section>
+<section id="moments">
+<h2>Mijn levensmomenten</h2>
+<textarea id="moment" placeholder="Fictieve herinnering"></textarea>
+<button onclick="add('moments','moment')">Bewaar testmoment</button>
+<input id="search" placeholder="Zoek op woorden" oninput="render()">
+<div id="momentList"></div>
+</section>
+<section id="future">
+<h2>Mijn toekomstboodschappen</h2>
+<select id="event">
+<option>Bruiloft</option>
+<option>Geboorte kleinkind</option>
+<option>Verjaardag</option>
+<option>Andere gebeurtenis</option>
+</select>
+<textarea id="message" placeholder="Fictieve boodschap"></textarea>
+<button onclick="add('future','message')">Bewaar testboodschap</button>
+<div id="futureList"></div>
+<p class="note">Geen automatische bezorging.</p>
+</section>
+<section id="family">
+<h2>Mijn dierbaren</h2>
+<p>In een latere versie bepaal je wie toegang krijgt. Er worden nu geen uitnodigingen verstuurd.</p>
+</section>
+<section id="settings">
+<h2>Instellingen en privacy</h2>
+<label>Voorkeur voor opdrachten
+<select>
+<option>Wanneer ik zelf wil</option>
+<option>Wekelijks</option>
+<option>Dagelijks</option>
+</select>
+</label>
+<p class="note">Er worden geen meldingen verstuurd. Testgegevens bestaan alleen zolang deze pagina open is.</p>
+<button onclick="data=[];render();go('home')">Wis alle testgegevens</button>
+</section>
+<button id="back" class="secondary" hidden onclick="go('home')">← Naar hoofdmenu</button>
+<footer>Forever You · V0.3 · Offline testprototype</footer>
+</main>
+<script>
+let data=[],q=0;
+const questions=[
+'Wat is jouw mooiste jeugdherinnering?',
+'Wat betekent familie voor jou?',
+'Welke levensles wil je doorgeven?',
+'Wat maakt jou aan het lachen?'
+];
+const el=id=>document.getElementById(id);
+function go(id){
+document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===id));
+el('back').hidden=['home','welcome'].includes(id);
+render();
+window.scrollTo(0,0)
+}
+function next(){
+q=(q+1)%questions.length;
+el('answer').value='';
+render()
+}
+function saveAnswer(){
+let v=el('answer').value.trim();
+if(v)data.push({type:'moments',text:questions[q]+'\n'+v});
+next()
+}
+function add(type,id){
+let v=el(id).value.trim();
+if(!v)return;
+data.push({type,text:(type==='future'?el('event').value+'\n':'')+v});
+el(id).value='';
+render()
+}
+function render(){
+el('question').textContent=questions[q];
+for(const [type,id] of [['moments','momentList'],['future','futureList']]){
+el(id).replaceChildren();
+data.forEach((item,i)=>{
+if(item.type!==type||(type==='moments'&&!item.text.toLowerCase().includes(el('search').value.toLowerCase())))return;
+let div=document.createElement('div');
+div.className='entry';
+div.textContent=item.text;
+let b=document.createElement('button');
+b.className='secondary';
+b.textContent='Verwijderen';
+b.onclick=()=>{data.splice(i,1);render()};
+div.append(b);
+el(id).append(div)
+})
+}
+}
+render();
+</script>
+</html>
