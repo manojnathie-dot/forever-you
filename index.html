@@ -36,13 +36,62 @@ footer{text-align:center;margin-top:25px;color:#d9b77d;font-size:12px}
 <p class="note">Gebruik uitsluitend fictieve gegevens. Geen account, camera of echte AI.</p>
 </section>
 <section id="home">
-<h2>Welkom</h2>
-<button onclick="go('avatar')">Mijn digitale persoonlijkheid</button>
-<button onclick="go('interview')">Mijn opdrachten</button>
-<button onclick="go('moments')">Mijn levensmomenten</button>
-<button onclick="go('future')">Mijn toekomstboodschappen</button>
-<button onclick="go('family')">Mijn dierbaren</button>
-<button class="secondary" onclick="go('settings')">Instellingen en privacy</button>
+<h2 style="color:#d9b77d">Mijn dashboard</h2>
+
+<style>
+.fy-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+.fy-grid button {
+  background:#18283b;
+  color:#d9b77d;
+  border:1px solid #d9b77d;
+  border-radius:16px;
+  min-height:130px;
+  font-size:14px;
+  margin:0;
+}
+.fy-icon {
+  display:block;
+  font-size:36px;
+  color:#d9b77d;
+  margin-bottom:12px;
+}
+</style>
+
+<div class="fy-grid">
+<button onclick="go('avatar')">
+<span class="fy-icon">&#9823;</span>
+Mijn digitale persoonlijkheid
+</button>
+
+<button onclick="go('interview')">
+<span class="fy-icon">&#9655;</span>
+Mijn opdrachten
+</button>
+
+<button onclick="go('moments')">
+<span class="fy-icon">&#9734;</span>
+Mijn levensmomenten
+</button>
+
+<button onclick="go('future')">
+<span class="fy-icon">&#9993;</span>
+Mijn toekomstboodschappen
+</button>
+
+<button onclick="go('family')">
+<span class="fy-icon">&#9825;</span>
+Mijn dierbaren
+</button>
+
+<button onclick="go('settings')">
+<span class="fy-icon">&#9881;</span>
+Instellingen en privacy
+</button>
+</div>
 </section>
 <section id="avatar">
 <h2>Mijn digitale persoonlijkheid</h2>
