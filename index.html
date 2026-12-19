@@ -785,5 +785,161 @@ document.querySelector('footer').textContent =
 
 })();
 </script>
+ <script>
+(function(){
+const reply=document.getElementById('demoReply');
+const ask=document.getElementById('memoryAsk');
+const question=document.getElementById('memoryQuestion');
+
+if(!reply || !ask)return;
+
+let sound=true;
+const synth=window.speechSynthesis;
+
+const panel=document.createElement('div');
+panel.style.margin='16px 0';
+
+panel.innerHTML=`
+<button type="button" id="voiceToggle">
+🔊 Geluid aan
+</button>
+<button type="button" id="voiceRead">
+▶ Beluister antwoord
+</button>
+<button type="button" id="voiceMic">
+🎙️ Spreek je vraag in
+</button>
+<p id="voiceStatus" aria-live="polite"></p>
+`;
+
+ask.after(panel);
+
+const toggle=document.getElementById('voiceToggle');
+const status=document.getElementById('voiceStatus');
+
+function stop(){
+if(synth)synth.cancel();
+reply.style.boxShadow='';
+}
+
+function speak(){
+if(!sound)return;
+
+if(!synth || !window.SpeechSynthesisUtterance){
+status.textContent='Spraak niet beschikbaar.';
+return;
+}
+
+stop();
+
+const speech=new SpeechSynthesisUtterance(
+reply.textContent.trim()
+);
+
+speech.lang='nl-NL';
+speech.rate=0.9;
+
+const voices=synth.getVoices();
+const voice=voices.find(v=>v.lang==='nl-NL');
+if(voice)speech.voice=voice;
+
+speech.onstart=function(){
+reply.style.boxShadow='0 0 22px #d9b77d';
+status.textContent='Avatar spreekt...';
+};
+
+speech.onend=function(){
+reply.style.boxShadow='';
+status.textContent='';
+};
+
+speech.onerror=function(){
+reply.style.boxShadow='';
+status.textContent='Spraak gestopt of niet beschikbaar.';
+};
+
+synth.speak(speech);
+}
+
+toggle.onclick=function(){
+sound=!sound;
+toggle.textContent=sound
+?'🔊 Geluid aan'
+:'🔇 Geluid uit';
+if(!sound)stop();
+};
+
+document.getElementById('voiceRead').onclick=speak;
+
+const observer=new MutationObserver(function(){
+if(reply.getClientRects().length &&
+!reply.textContent.includes('Welkom bij')){
+speak();
+}
+});
+
+observer.observe(reply,{
+childList:true,
+characterData:true,
+subtree:true
+});
+
+document.getElementById('voiceMic').onclick=function(){
+
+const Recognition=window.SpeechRecognition ||
+window.webkitSpeechRecognition;
+
+if(!Recognition || !question){
+status.textContent=
+'Gebruik het microfoontje op je iPhone-toetsenbord.';
+if(question)question.focus();
+return;
+}
+
+if(!confirm('Gebruik alleen fictieve testgegevens. Je browser kan spraak extern verwerken. Doorgaan?'))return;
+
+stop();
+
+const recognition=new Recognition();
+recognition.lang='nl-NL';
+
+recognition.onresult=function(e){
+question.value=e.results[0][0].transcript;
+ask.click();
+};
+
+recognition.onerror=function(){
+status.textContent='Microfoon niet beschikbaar. Typ je vraag.';
+};
+
+recognition.onend=function(){
+if(status.textContent==='Luisteren...'){
+status.textContent='';
+}
+};
+
+try{
+recognition.start();
+status.textContent='Luisteren...';
+}catch(e){
+status.textContent='Microfoon kon niet starten.';
+}
+
+};
+
+const oldGo=window.go;
+if(typeof oldGo==='function'){
+window.go=function(id){
+stop();
+return oldGo.apply(this,arguments);
+};
+}
+
+document.querySelector('footer').textContent=
+'Forever You · V0.9 · Voice Engine';
+
+})();
+</script></body>
+</html>
 </body>
 </html>
