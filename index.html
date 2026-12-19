@@ -939,7 +939,88 @@ document.querySelector('footer').textContent=
 'Forever You · V0.9 · Voice Engine';
 
 })();
-</script></body>
+</script>
+<style>
+#testConversation svg {
+  transition: filter 0.3s;
+}
+#testConversation svg.fy-speaking {
+  animation: fyPulse 1s infinite alternate;
+  filter: drop-shadow(0 0 12px #d9b77d);
+}
+#fyMouth {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.fy-speaking #fyMouth {
+  animation: fyTalk 0.25s infinite alternate;
+}
+@keyframes fyPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.04); }
+}
+@keyframes fyTalk {
+  from { transform: scaleY(0.3); }
+  to { transform: scaleY(1.4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #testConversation svg,
+  #fyMouth {
+    animation: none !important;
+  }
+}
+</style>
+
+<script>
+(function(){
+  const avatar = document.querySelector(
+    '#testConversation svg'
+  );
+  const reply = document.getElementById('demoReply');
+
+  if(!avatar || !reply) return;
+
+  const mouth = document.createElementNS(
+    'http://www.w3.org/2000/svg',
+    'ellipse'
+  );
+
+  mouth.setAttribute('id','fyMouth');
+  mouth.setAttribute('cx','80');
+  mouth.setAttribute('cy','73');
+  mouth.setAttribute('rx','7');
+  mouth.setAttribute('ry','3');
+  mouth.setAttribute('fill','#111c2a');
+
+  avatar.appendChild(mouth);
+
+  function updateAnimation(){
+    avatar.classList.toggle(
+      'fy-speaking',
+      !!reply.style.boxShadow
+    );
+  }
+
+  const observer = new MutationObserver(
+    updateAnimation
+  );
+
+  observer.observe(reply,{
+    attributes:true,
+    attributeFilter:['style']
+  });
+
+  updateAnimation();
+
+  const footer = document.querySelector('footer');
+  if(footer){
+    footer.textContent =
+    'Forever You · V1.0 · Animated Avatar';
+  }
+})();
+</script>
+ </body>
 </html>
 </body>
 </html>
+
