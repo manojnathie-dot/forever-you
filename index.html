@@ -322,5 +322,221 @@ el(id).append(div)
 }
 render();
 </script>
+ 
+<style>
+.creator-step{
+display:flex;
+align-items:center;
+gap:12px;
+background:#18283b;
+color:#d9b77d;
+border:1px solid #d9b77d;
+padding:18px 12px;
+margin:12px 0;
+border-radius:16px
+}
+.creator-step svg{
+width:30px;
+height:30px;
+flex-shrink:0;
+fill:none;
+stroke:currentColor;
+stroke-width:1.6;
+stroke-linecap:round;
+stroke-linejoin:round
+}
+.creator-step strong{
+display:block;
+font-size:15px
+}
+.creator-step small{
+display:block;
+font-size:12px;
+color:#b9c5d3;
+margin-top:5px
+}
+.creator-track{
+height:9px;
+background:#243345;
+border-radius:20px;
+overflow:hidden;
+margin:12px 0 24px
+}
+.creator-fill{
+height:100%;
+background:#d9b77d;
+width:0%;
+transition:width .3s
+}
+.creator-status{
+color:#d9b77d;
+font-size:14px
+}
+.creator-arrow{
+margin-left:auto;
+font-size:24px
+}
+</style>
+
+<script>
+(function(){
+const steps=[
+{
+name:'Mijn gezicht',
+description:'Voorbeeld van een gezichtsopname',
+instruction:'In de toekomstige app maak je een gezichtsopname. Voor deze demo simuleren we deze stap zonder camera.',
+icon:'<rect x="2" y="6" width="20" height="15" rx="3"/><circle cx="12" cy="13" r="4"/><path d="M8 6l2-3h4l2 3"/>'
+},
+{
+name:'Mijn stem',
+description:'Voorbeeld van een stemopname',
+instruction:'In de toekomstige app neem je jouw stem op. Voor deze demo gebruiken we geen microfoon.',
+icon:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>'
+},
+{
+name:'Mijn persoonlijkheid',
+description:'Jouw karakter en eigenschappen',
+instruction:'Beschrijf het karakter van een fictief personage.',
+icon:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>'
+},
+{
+name:'Mijn herinneringen',
+description:'Verhalen en levensmomenten',
+instruction:'Beschrijf een verzonnen herinnering van een fictief personage.',
+icon:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 7h8M8 12h8M8 17h5"/>'
+}
+];
+
+let status=[0,0,0,0];
+let answers=['','','',''];
+let current=0;
+
+const creator=document.getElementById('createAvatar');
+
+const detail=document.createElement('section');
+detail.id='creatorDetail';
+creator.after(detail);
+
+function dashboard(){
+const done=status.filter(s=>s===2).length;
+
+creator.innerHTML=`
+<h2>Mijn avatar maken</h2>
+<p>Hier begint jouw digitale verhaal.</p>
+<div class="creator-status">
+Jouw voortgang: ${done} van 4 stappen
+- ${done*25}%
+</div>
+<div class="creator-track">
+<div class="creator-fill"
+style="width:${done*25}%"></div>
+</div>
+${steps.map((step,i)=>`
+<button class="creator-step"
+onclick="openCreatorStep(${i})">
+<svg viewBox="0 0 24 24">
+${step.icon}
+</svg>
+<span>
+<strong>Stap ${i+1}: ${step.name}</strong>
+<small>${step.description}</small>
+<small style="color:#d9b77d">
+${['Nog niet gestart','Bezig','Voltooid'][status[i]]}
+</small>
+</span>
+<span class="creator-arrow">›</span>
+</button>
+`).join('')}
+<button onclick="continueCreator()">
+${done===4?'Bekijk mijn avatar':status.some(s=>s>0)?'Verder met mijn avatar':'Start mijn avatar'}
+</button>
+<p class="note">
+Testprototype. Gebruik uitsluitend fictieve gegevens.
+Geen echte opnames of AI-generatie.
+</p>
+`;
+}
+
+window.openCreatorStep=function(i){
+current=i;
+if(status[i]===0)status[i]=1;
+const step=steps[i];
+
+detail.innerHTML=`
+<h2>Stap ${i+1}: ${step.name}</h2>
+<div class="entry" style="text-align:center;padding:35px">
+<svg class="fy-icon"
+style="width:65px;height:65px;color:#d9b77d"
+viewBox="0 0 24 24">
+${step.icon}
+</svg>
+</div>
+<p>${step.instruction}</p>
+${i>=2?'<textarea id="creatorAnswer" placeholder="Fictief testantwoord"></textarea>':''}
+<button onclick="completeCreatorStep()">
+${i<2?'Simuleer opname en voltooi':'Voltooi teststap'}
+</button>
+<button class="secondary"
+onclick="returnCreator()">
+Terug naar mijn avatar
+</button>
+<p class="note">
+Er worden geen echte persoonsgegevens opgenomen.
+</p>
+`;
+
+if(i>=2){
+document.getElementById('creatorAnswer').value=answers[i];
+}
+go('creatorDetail');
+};
+
+window.returnCreator=function(){
+const field=document.getElementById('creatorAnswer');
+if(field)answers[current]=field.value;
+dashboard();
+go('createAvatar');
+};
+
+window.completeCreatorStep=function(){
+const field=document.getElementById('creatorAnswer');
+if(field)answers[current]=field.value;
+status[current]=2;
+dashboard();
+go('createAvatar');
+};
+
+window.continueCreator=function(){
+const i=status.findIndex(s=>s!==2);
+if(i===-1){
+go('viewAvatar');
+}else{
+openCreatorStep(i);
+}
+};
+
+const originalGo=window.go;
+window.go=function(id){
+if(id==='createAvatar')dashboard();
+originalGo(id);
+};
+
+const resetButton=document.querySelector('#settings button');
+const originalReset=resetButton.onclick;
+
+resetButton.onclick=function(){
+status=[0,0,0,0];
+answers=['','','',''];
+dashboard();
+originalReset.call(this);
+};
+
+document.querySelector('footer').textContent=
+'Forever You · V0.6 · Avatar Creator';
+
+dashboard();
+})();
+</script>
+ 
 </body>
 </html>
