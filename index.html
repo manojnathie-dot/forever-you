@@ -663,7 +663,127 @@ updatePreview();
 
 })();
 </script>
-</body>
-</html>
+<script>
+(function(){
+
+const conversation =
+document.getElementById('testConversation');
+
+const reply =
+document.getElementById('demoReply');
+
+if(!conversation || !reply)return;
+
+const panel = document.createElement('div');
+
+panel.innerHTML = `
+<h2>Mijn geheugen</h2>
+
+<p class="note">
+Stel een vraag over eerder opgeslagen
+fictieve herinneringen.
+</p>
+
+<input id="memoryQuestion"
+placeholder="Typ hier jouw vraag">
+
+<button id="memoryAsk">
+Stel mijn vraag
+</button>
+
+<p class="note">
+Demo met woordherkenning.
+Geen echte AI.
+</p>
+`;
+
+reply.after(panel);
+
+function words(text){
+return text.toLowerCase()
+.normalize('NFD')
+.replace(/[\u0300-\u036f]/g,'')
+.match(/[a-z0-9]+/g)||[];
+}
+
+function searchMemory(){
+
+const question =
+document.getElementById('memoryQuestion')
+.value.trim();
+
+if(!question){
+reply.textContent =
+'Typ eerst een vraag.';
+return;
+}
+
+const stop = [
+'wat','waar','wie','hoe','wanneer',
+'welke','was','waren','heb','heeft',
+'jij','jou','jouw','wij','we','ons',
+'een','het','de','dat','dit','zijn',
+'naar','over','met','van','voor',
+'ging','gingen','kun','kan','vertel',
+'mijn','herinnering','herinneringen'
+];
+
+const keywords = words(question)
+.filter(w=>w.length>2 && !stop.includes(w));
+
+const memories =
+typeof data!=='undefined' && Array.isArray(data)
+? data.filter(item=>item.type==='moments')
+: [];
+
+let best = null;
+let bestScore = 0;
+
+memories.forEach(item=>{
+
+const tokens = words(item.text);
+
+const score = keywords.filter(
+word=>tokens.includes(word)
+).length;
+
+if(score>bestScore){
+bestScore=score;
+best=item;
+}
+
+});
+
+if(best){
+
+reply.textContent =
+'Opgeslagen testherinnering: '+
+best.text;
+
+}else{
+
+reply.textContent =
+'Ik heb hierover nog geen passende herinnering opgeslagen.';
+
+}
+
+}
+
+document.getElementById('memoryAsk')
+.onclick=searchMemory;
+
+document.getElementById('memoryQuestion')
+.addEventListener('keydown',function(e){
+if(e.key==='Enter'){
+e.preventDefault();
+searchMemory();
+}
+});
+
+document.querySelector('footer').textContent =
+'Forever You · V0.8 · Memory Engine';
+
+})();
+</script>
 </body>
 </html>
