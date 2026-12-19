@@ -538,5 +538,132 @@ dashboard();
 })();
 </script>
  
+<script>
+(function(){
+
+const preview=document.getElementById('viewAvatar');
+const previousGo=window.go;
+
+function avatarReady(){
+  const fill=document.querySelector('.creator-fill');
+  return fill && parseFloat(fill.style.width)===100;
+}
+
+function updatePreview(){
+  const ready=avatarReady();
+
+  preview.innerHTML=`
+  <h2>Mijn avatar bekijken</h2>
+
+  <div class="entry" style="text-align:center;padding:30px 15px">
+
+  <svg viewBox="0 0 160 160" style="width:150px;max-width:100%">
+    <circle cx="80" cy="80" r="76" fill="#101c2b" stroke="#d9b77d" stroke-width="2"/>
+    <circle cx="80" cy="60" r="28" fill="#d9b77d"/>
+    <path d="M30 135 Q30 95 80 95 Q130 95 130 135" fill="#d9b77d"/>
+  </svg>
+
+  <h3>Jouw digitale avatar</h3>
+
+  <p style="color:#d9b77d">
+  ${ready?'✓ Demo-avatar gereed':'Nog niet aangemaakt'}
+  </p>
+
+  <p class="note">
+  ${ready?'100% voorbereiding voltooid':'Voltooi eerst de vier stappen'}
+  </p>
+
+  </div>
+
+  ${ready?'<button onclick="go(\'testConversation\')">Start testgesprek</button>':''}
+
+  <button class="secondary" onclick="go('createAvatar')">
+  Mijn avatar maken
+  </button>
+
+  <p class="note">
+  Fictieve voorbeeldavatar. Geen echte persoon, stem of AI.
+  </p>
+  `;
+}
+
+const conversation=document.createElement('section');
+conversation.id='testConversation';
+
+conversation.innerHTML=`
+<h2>Mijn testgesprek</h2>
+
+<div class="entry" style="text-align:center;padding:25px">
+<svg viewBox="0 0 160 160" style="width:130px">
+<circle cx="80" cy="80" r="76" fill="#101c2b" stroke="#d9b77d" stroke-width="2"/>
+<circle cx="80" cy="60" r="28" fill="#d9b77d"/>
+<path d="M30 135 Q30 95 80 95 Q130 95 130 135" fill="#d9b77d"/>
+</svg>
+
+<h3>Forever You</h3>
+<p style="color:#d9b77d">Demo-avatar</p>
+</div>
+
+<p class="note">
+Dit is een gesimuleerd gesprek met vooraf ingestelde antwoorden.
+</p>
+
+<div class="entry" id="demoReply">
+Welkom bij het testgesprek. Kies hieronder een voorbeeldvraag.
+</div>
+
+<button class="secondary" onclick="demoAnswer(0)">
+Wat is jouw mooiste herinnering?
+</button>
+
+<button class="secondary" onclick="demoAnswer(1)">
+Wat maakt jou gelukkig?
+</button>
+
+<button class="secondary" onclick="demoAnswer(2)">
+Welke levensles wil je meegeven?
+</button>
+
+<button onclick="go('viewAvatar')">
+Beëindig testgesprek
+</button>
+`;
+
+preview.after(conversation);
+
+window.demoAnswer=function(i){
+const replies=[
+'Een mooie fictieve herinnering is een zonnige dag aan zee.',
+'In dit voorbeeld word ik gelukkig van muziek, natuur en gezelligheid.',
+'Een voorbeeld van een levensles: blijf nieuwsgierig en wees vriendelijk voor anderen.'
+];
+
+document.getElementById('demoReply').textContent=replies[i];
+};
+
+window.go=function(id){
+if(id==='viewAvatar')updatePreview();
+
+if(id==='testConversation'){
+if(!avatarReady()){
+previousGo('createAvatar');
+return;
+}
+document.getElementById('demoReply').textContent=
+'Welkom bij het testgesprek. Kies een voorbeeldvraag.';
+}
+
+previousGo(id);
+};
+
+document.querySelector('footer').textContent=
+'Forever You · V0.7 · Avatar Preview';
+
+updatePreview();
+
+})();
+</script>
+</body>
+</html>
 </body>
 </html>
