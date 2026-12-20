@@ -2030,7 +2030,209 @@ if(footer)footer.textContent=
 
 })();
 </script>
- </body>
+ <script>
+(function(){
+
+const ask=document.getElementById('memoryAsk');
+const question=document.getElementById('memoryQuestion');
+const reply=document.getElementById('demoReply');
+
+if(!ask || !question || !reply)return;
+
+let activeMemory=null;
+let nextAnswer=null;
+let position=-1;
+
+const ignored=new Set(
+'ik je jij de het een was waren is in op te van naar met en wat waar hoe wie wanneer heb heeft ging deed vertel over mij me eens iets jouw jou daarna daar toen vervolgens herinnering'.split(' ')
+);
+
+function words(text){
+return text.toLowerCase()
+.normalize('NFD')
+.replace(/[\u0300-\u036f]/g,'')
+.split(/[^a-z0-9]+/)
+.filter(w=>w.length>2 && !ignored.has(w));
+}
+
+function reset(){
+activeMemory=null;
+nextAnswer=null;
+position=-1;
+}
+
+function parts(text){
+return text.match(/[^.!?]+[.!?]?/g)
+?.map(s=>s.trim()).filter(Boolean)||[];
+}
+
+function findAnswer(q){
+
+const memories=data.filter(m=>
+m.type==='moments' &&
+typeof m.text==='string');
+
+if(!memories.includes(activeMemory)){
+activeMemory=null;
+position=-1;
+}
+
+const keys=words(q);
+
+const matches=memories.map(m=>({
+
+memory:m,
+
+score:keys.filter(k=>
+words(m.text).includes(k)
+).length
+
+})).filter(m=>m.score>0)
+.sort((a,b)=>b.score-a.score);
+
+if(matches.length){
+
+if(matches.length>1 &&
+matches[0].score===matches[1].score){
+
+return 'Welke herinnering bedoel je precies?';
+
+}
+
+if(activeMemory!==matches[0].memory){
+activeMemory=matches[0].memory;
+position=-1;
+}
+
+}else if(!/\b(daar|toen|daarna|vervolgens)\b/i.test(q)){
+
+return 'Daarover kan ik geen passende herinnering vinden.';
+
+}
+
+if(!activeMemory){
+return 'Daarover is geen herinnering opgeslagen.';
+}
+
+const lines=parts(activeMemory.text);
+
+if(/\b(daarna|vervolgens)\b/i.test(q)){
+
+const index=lines.findIndex((s,i)=>
+i>position &&
+/\b(daarna|vervolgens)\b/i.test(s));
+
+if(index>=0){
+position=index;
+return lines[index];
+}
+
+return 'Wat er daarna gebeurde is niet opgeslagen.';
+
+}
+
+if(/wat deed|wat heb je gedaan|wat ging je doen/i.test(q)){
+
+const index=lines.findIndex(s=>
+/\b(ging|deed|gezwommen|gespeeld|gewandeld)\b/i.test(s) &&
+!/\b(daarna|vervolgens)\b/i.test(s));
+
+if(index>=0){
+position=index;
+return lines[index];
+}
+
+return 'Dat staat niet duidelijk in de herinnering.';
+
+}
+
+if(/waar|welke plaats|welk land/i.test(q)){
+
+const index=lines.findIndex(s=>
+/\b(in|naar|bij)\b/i.test(s));
+
+if(index>=0){
+position=index;
+return lines[index];
+}
+
+return 'De locatie is niet duidelijk opgeslagen.';
+
+}
+
+position=-1;
+return activeMemory.text;
+
+}
+
+window.addEventListener('click',function(e){
+
+if(!ask.contains(e.target))return;
+
+const q=question.value.trim();
+
+if(!q)return;
+
+nextAnswer=findAnswer(q);
+
+const result=nextAnswer;
+
+queueMicrotask(function(){
+reply.textContent=result;
+});
+
+},true);
+
+const synth=window.speechSynthesis;
+
+if(synth){
+
+const previousSpeak=synth.speak.bind(synth);
+
+synth.speak=function(utterance){
+
+if(nextAnswer!==null &&
+utterance.text.trim() &&
+utterance.text.trim()===reply.textContent.trim()){
+
+utterance.text=nextAnswer;
+nextAnswer=null;
+
+}
+
+return previousSpeak(utterance);
+
+};
+
+}
+
+const previousGo=window.go;
+
+if(typeof previousGo==='function'){
+
+window.go=function(){
+reset();
+return previousGo.apply(this,arguments);
+};
+
+}
+
+['fyLiveStart','fyLiveStop'].forEach(id=>{
+
+const el=document.getElementById(id);
+
+if(el)el.addEventListener('click',reset);
+
+});
+
+const footer=document.querySelector('footer');
+
+if(footer)footer.textContent=
+'Forever You · V2.1 · Intelligent Memory';
+
+})();
+</script>
+</body>
 </html>
 
 
