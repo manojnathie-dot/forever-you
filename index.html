@@ -2228,9 +2228,7 @@ const previousSpeak=synth.speak.bind(synth);
 
 synth.speak=function(utterance){
 
-if(nextAnswer!==null &&
-utterance.text.trim() &&
-utterance.text.trim()===reply.textContent.trim()){
+if(nextAnswer!==null && utterance.text.trim()){
 
 utterance.text=nextAnswer;
 nextAnswer=null;
