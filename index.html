@@ -1284,6 +1284,125 @@ footer.textContent=
 
 })();
 </script>
+ <script>
+(function(){
+
+const screen=document.getElementById('testConversation');
+const mic=document.getElementById('voiceMic');
+
+if(!screen || !mic)return;
+
+const start=mic.nextElementSibling;
+const stop=start && start.nextElementSibling;
+const info=stop && stop.nextElementSibling;
+
+if(!start || !stop || !info)return;
+
+start.id='fyLiveStart';
+stop.id='fyLiveStop';
+info.id='fyLiveStatus';
+
+const details=document.createElement('details');
+const summary=document.createElement('summary');
+
+summary.textContent='⚙ Handmatige bediening';
+details.id='fyManualControls';
+details.appendChild(summary);
+
+mic.before(details);
+
+['voiceToggle','voiceRead','voiceMic'].forEach(id=>{
+const element=document.getElementById(id);
+if(element)details.appendChild(element);
+});
+
+details.before(start,stop,info);
+
+const style=document.createElement('style');
+
+style.textContent=`
+#testConversation svg{
+width:240px !important;
+max-width:90%;
+height:auto !important;
+margin:12px auto;
+}
+
+#fyLiveStart{
+background:#d9b77d;
+color:#101c2b;
+font-weight:bold;
+text-align:center;
+padding:18px;
+border-radius:24px;
+}
+
+#fyLiveStop{
+background:#a83242;
+color:white;
+text-align:center;
+font-weight:bold;
+padding:16px;
+border-radius:24px;
+border:0;
+}
+
+#fyLiveStart:disabled,
+#fyLiveStop:disabled{
+opacity:.45;
+}
+
+#fyLiveStatus{
+color:#d9b77d;
+text-align:center;
+font-weight:bold;
+min-height:26px;
+}
+
+#fyManualControls{
+margin:16px 0;
+padding:14px;
+border:1px solid #536173;
+border-radius:14px;
+color:#d9b77d;
+background:#243345;
+}
+
+#fyManualControls summary{
+cursor:pointer;
+padding:6px;
+}
+
+#demoReply{
+border:1px solid #d9b77d;
+border-radius:18px;
+padding:18px;
+line-height:1.6;
+}
+`;
+
+document.head.appendChild(style);
+
+const observer=new MutationObserver(()=>{
+if(start.disabled){
+details.open=false;
+}
+});
+
+observer.observe(start,{
+attributes:true,
+attributeFilter:['disabled']
+});
+
+const footer=document.querySelector('footer');
+
+if(footer){
+footer.textContent=
+'Forever You · V1.4 · Conversation Design';
+}
+
+})();
+</script>
  </body>
 </html>
 
