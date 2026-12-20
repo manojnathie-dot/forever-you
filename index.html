@@ -857,7 +857,24 @@ speech.onerror=function(){
 reply.style.boxShadow='';
 status.textContent='Spraak gestopt of niet beschikbaar.';
 };
+try {
+  const settings = JSON.parse(
+    localStorage.getItem('fyVoiceSettings16') || '{}'
+  );
 
+  const chosen = synth.getVoices().find(
+    v => v.voiceURI === settings.voice
+  );
+
+  if (chosen) speech.voice = chosen;
+
+  if (settings.speed)
+    speech.rate = Number(settings.speed);
+
+  if (settings.pitch)
+    speech.pitch = Number(settings.pitch);
+
+} catch(e) {}
 synth.speak(speech);
 }
 
