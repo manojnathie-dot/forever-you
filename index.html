@@ -2206,7 +2206,7 @@ window.addEventListener('click',function(e){
 
 if(!ask.contains(e.target))return;
 
-const q=question.value.trim();
+const q=question.value.trim().replace(/^wat krijg (je|jij) daar\b/i,'Wat kreeg $1 daar');
 
 if(!q)return;
 
