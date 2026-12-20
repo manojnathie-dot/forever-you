@@ -1726,6 +1726,66 @@ if(footer)footer.textContent=
 })();
 </script>
 
+<script>
+(function(){
+const key='foreverYouMemoryV18';
+
+if(typeof data==='undefined' || !Array.isArray(data)){
+return;
+}
+
+try{
+const saved=localStorage.getItem(key);
+
+if(saved!==null){
+const stored=JSON.parse(saved);
+if(Array.isArray(stored)){
+data.length=0;
+stored.forEach(item=>{
+if(item && typeof item.text==='string'){
+data.push(item);
+}
+});
+}
+}
+}catch(e){
+console.warn('Memory load failed',e);
+}
+
+function saveMemory(){
+try{
+localStorage.setItem(key,JSON.stringify(data));
+}catch(e){
+console.warn('Memory save failed',e);
+}
+}
+
+['push','splice'].forEach(method=>{
+const original=data[method];
+
+Object.defineProperty(data,method,{
+configurable:true,
+writable:true,
+value:function(...args){
+const result=original.apply(this,args);
+saveMemory();
+return result;
+}
+});
+});
+
+if(typeof render==='function'){
+render();
+}
+
+const footer=document.querySelector('footer');
+if(footer){
+footer.textContent=
+'Forever You · V1.8 · Memory Storage';
+}
+})();
+</script>
+
  </body>
 </html>
 
