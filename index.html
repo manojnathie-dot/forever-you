@@ -1403,6 +1403,157 @@ footer.textContent=
 
 })();
 </script>
+ 
+<script>
+(function(){
+const studio=document.createElement('section');
+studio.id='fyStudio';
+
+studio.innerHTML=`
+<h2>Mijn avatarstudio</h2>
+<p class="note">Gebruik alleen fictieve gegevens.</p>
+
+<div class="entry" style="text-align:center">
+<div id="fyFace" style="font-size:100px"></div>
+<h3 id="fyNamePreview">Demo-avatar</h3>
+</div>
+
+<label>Fictieve naam</label>
+<select id="fyName">
+<option>Alex</option>
+<option>Sam</option>
+<option>Robin</option>
+</select>
+
+<label>Kies jouw avatar</label>
+<select id="fyFaceChoice">
+<option value="👨">Man</option>
+<option value="👩">Vrouw</option>
+<option value="👴">Oudere man</option>
+<option value="👵">Oudere vrouw</option>
+</select>
+
+<label>Kies jouw stemstijl</label>
+<select id="fyVoice">
+<option value="1">Normaal</option>
+<option value="0.8">Rustig</option>
+<option value="1.15">Vrolijk</option>
+</select>
+
+<button id="fyTestVoice">🔊 Test mijn stem</button>
+<button id="fySaveAvatar">Bewaar mijn avatar</button>
+<p id="fyStudioStatus" role="status"></p>
+
+<button id="fyResetAvatar" class="secondary">
+Wis avatarinstellingen
+</button>
+
+<button class="secondary" onclick="go('createAvatar')">
+Terug naar mijn avatar
+</button>
+`;
+
+document.querySelector('main').appendChild(studio);
+
+const name=document.getElementById('fyName');
+const face=document.getElementById('fyFaceChoice');
+const voice=document.getElementById('fyVoice');
+const status=document.getElementById('fyStudioStatus');
+
+function preview(){
+document.getElementById('fyFace').textContent=face.value;
+document.getElementById('fyNamePreview').textContent=name.value;
+}
+
+[name,face,voice].forEach(field=>{
+field.addEventListener('change',preview);
+});
+
+const key='fyAvatarStudio15';
+
+try{
+const saved=JSON.parse(localStorage.getItem(key));
+if(saved){
+name.value=saved.name;
+face.value=saved.face;
+voice.value=saved.voice;
+}
+}catch(e){}
+
+preview();
+
+document.getElementById('fyTestVoice').onclick=function(){
+if(!window.speechSynthesis){
+status.textContent='Spraak niet beschikbaar.';
+return;
+}
+speechSynthesis.cancel();
+const speech=new SpeechSynthesisUtterance(
+'Hallo, ik ben '+name.value+
+'. Dit is mijn Forever You demo-avatar.'
+);
+speech.lang='nl-NL';
+speech.rate=Number(voice.value);
+speechSynthesis.speak(speech);
+};
+
+document.getElementById('fySaveAvatar').onclick=function(){
+try{
+localStorage.setItem(key,JSON.stringify({
+name:name.value,
+face:face.value,
+voice:voice.value
+}));
+status.textContent='✓ Avatarinstellingen opgeslagen.';
+}catch(e){
+status.textContent='Opslaan is niet beschikbaar.';
+}
+};
+
+function reset(){
+try{localStorage.removeItem(key)}catch(e){}
+name.selectedIndex=0;
+face.selectedIndex=0;
+voice.selectedIndex=0;
+preview();
+status.textContent='Avatarinstellingen gewist.';
+}
+
+document.getElementById('fyResetAvatar').onclick=reset;
+
+const resetAll=document.querySelector('#settings button');
+if(resetAll)resetAll.addEventListener('click',reset);
+
+function addStudioButton(){
+const creator=document.getElementById('createAvatar');
+if(!creator || document.getElementById('fyOpenStudio'))return;
+
+const button=document.createElement('button');
+button.id='fyOpenStudio';
+button.textContent='🎨 Open mijn avatarstudio';
+button.onclick=()=>go('fyStudio');
+creator.appendChild(button);
+}
+
+const previousGo=window.go;
+window.go=function(id){
+speechSynthesisSafeStop();
+previousGo.apply(this,arguments);
+addStudioButton();
+};
+
+function speechSynthesisSafeStop(){
+if(window.speechSynthesis)window.speechSynthesis.cancel();
+}
+
+addStudioButton();
+
+document.querySelector('footer').textContent=
+'Forever You · V1.5 · Avatar Studio';
+
+})();
+</script>
+
  </body>
 </html>
 
