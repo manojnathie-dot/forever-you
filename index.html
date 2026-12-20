@@ -1241,6 +1241,49 @@ footer.textContent='Forever You · V1.2 · Live Conversation';
 }
 })();
 </script>
+ <script>
+(function(){
+
+const buttons=document.querySelectorAll('button');
+
+const start=Array.from(buttons).find(
+b=>b.textContent.includes('Start livegesprek')
+);
+
+if(!start || !window.speechSynthesis)return;
+
+const originalStart=start.onclick;
+
+start.onclick=function(event){
+
+if(!this.disabled){
+
+try{
+const activation=new SpeechSynthesisUtterance(' ');
+activation.lang='nl-NL';
+activation.volume=0;
+window.speechSynthesis.speak(activation);
+}catch(e){
+console.log('Spraakactivatie niet beschikbaar');
+}
+
+}
+
+if(typeof originalStart==='function'){
+return originalStart.call(this,event);
+}
+
+};
+
+const footer=document.querySelector('footer');
+
+if(footer){
+footer.textContent=
+'Forever You · V1.3 · Automatic Voice';
+}
+
+})();
+</script>
  </body>
 </html>
 
