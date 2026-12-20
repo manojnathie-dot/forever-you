@@ -1867,7 +1867,169 @@ footer.textContent=
 
 })();
 </script>
+<script>
+(function(){
 
+const ask=document.getElementById('memoryAsk');
+const question=document.getElementById('memoryQuestion');
+const reply=document.getElementById('demoReply');
+
+if(!ask || !question || !reply)return;
+
+let memory=null;
+let position=-1;
+let pending=null;
+
+function reset(){
+memory=null;
+position=-1;
+pending=null;
+}
+
+function sentences(text){
+return text.match(/[^.!?]+[.!?]?/g)
+?.map(s=>s.trim()).filter(Boolean)||[];
+}
+
+function answer(q){
+
+if(!memory || !data.includes(memory)){
+reset();
+return 'Daarover is geen herinnering opgeslagen.';
+}
+
+const parts=sentences(memory.text);
+
+if(/\b(daarna|vervolgens)\b/i.test(q)){
+
+const next=parts.findIndex((s,i)=>
+i>position &&
+/\b(daarna|vervolgens)\b/i.test(s));
+
+if(next!==-1){
+position=next;
+return parts[next];
+}
+
+return 'Wat er daarna gebeurde is niet opgeslagen.';
+}
+
+if(/wat deed je/i.test(q)){
+
+const index=parts.findIndex(s=>
+/\b(zwemmen|gezwommen|wandelen|gewandeld|gespeeld|bezocht)\b/i.test(s));
+
+if(index!==-1){
+position=index;
+return parts[index];
+}
+
+return 'Dat staat niet duidelijk in de herinnering.';
+}
+
+if(/waar was je/i.test(q)){
+
+const index=parts.findIndex(s=>
+/\b(was|waren|vakantie)\b/i.test(s));
+
+if(index!==-1){
+position=index;
+return parts[index];
+}
+}
+
+return 'Daarover is geen specifiek antwoord opgeslagen.';
+}
+
+window.addEventListener('click',function(e){
+
+if(!ask.contains(e.target))return;
+
+const q=question.value.trim();
+
+if(!q)return;
+
+pending=null;
+
+if(memory &&
+/\b(daar|daarna|toen|vervolgens)\b/i.test(q)){
+
+pending=answer(q);
+
+}else{
+reset();
+}
+
+const current=pending;
+
+queueMicrotask(function(){
+
+const found=data.find(item=>
+item.type==='moments' &&
+item.text &&
+reply.textContent.includes(item.text));
+
+if(found && current===null){
+memory=found;
+position=-1;
+}
+
+if(current!==null){
+reply.textContent=current;
+}
+
+});
+
+},true);
+
+const synth=window.speechSynthesis;
+
+if(synth){
+
+const original=synth.speak.bind(synth);
+
+synth.speak=function(utterance){
+
+if(pending!==null &&
+utterance.text.trim()===reply.textContent.trim()){
+
+utterance.text=pending;
+pending=null;
+
+}
+
+return original(utterance);
+
+};
+
+}
+
+const previousGo=window.go;
+
+if(typeof previousGo==='function'){
+
+window.go=function(){
+reset();
+return previousGo.apply(this,arguments);
+};
+
+}
+
+['fyLiveStart','fyLiveStop'].forEach(id=>{
+
+const el=document.getElementById(id);
+
+if(el)el.addEventListener('click',reset);
+
+});
+
+const footer=document.querySelector('footer');
+
+if(footer)footer.textContent=
+'Forever You · V2.0 · Natural Conversation';
+
+})();
+</script>
  </body>
 </html>
 
