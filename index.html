@@ -2076,7 +2076,44 @@ if(!memories.includes(activeMemory)){
 activeMemory=null;
 position=-1;
 }
+const contextRules=[
+[/^wat (kreeg je|heb je gekregen)/i,
+ /\b(kreeg|gekregen|cadeau)\b/i],
 
+[/^met wie was je/i,
+ /\b(samen met|ik was met|ik ging met)\b/i],
+
+[/^hoe oud was je/i,
+ /\b\d+\s+jaar oud\b/i],
+
+[/^wat (at je|heb je gegeten)/i,
+ /\b(at|aten|gegeten)\b/i],
+
+[/^hoe voelde je je/i,
+ /\b(voelde me|ik was blij|ik was verdrietig)\b/i]
+];
+
+for(const [pattern,match] of contextRules){
+
+if(pattern.test(q)){
+
+if(!activeMemory){
+return 'Welke herinnering bedoel je?';
+}
+
+const lines=parts(activeMemory.text);
+const index=lines.findIndex(s=>match.test(s));
+
+if(index>=0){
+position=index;
+return lines[index];
+}
+
+return 'Die informatie staat niet in de herinnering.';
+
+}
+
+}
 const keys=words(q);
 
 const matches=memories.map(m=>({
@@ -2228,8 +2265,7 @@ if(el)el.addEventListener('click',reset);
 const footer=document.querySelector('footer');
 
 if(footer)footer.textContent=
-'Forever You · V2.1 · Intelligent Memory';
-
+'Forever You · V2.2 · Context Awareness';
 })();
 </script>
 </body>
