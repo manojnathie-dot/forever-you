@@ -1554,6 +1554,161 @@ document.querySelector('footer').textContent=
 })();
 </script>
 
+<script>
+(function(){
+
+const studio=document.getElementById('fyStudio');
+const test=document.getElementById('fyTestVoice');
+const save=document.getElementById('fySaveAvatar');
+
+if(!studio || !test || !save)return;
+
+const panel=document.createElement('div');
+
+panel.innerHTML=`
+<h3>Mijn stem aanpassen</h3>
+
+<label for="fyVoiceSelect">Kies een stem</label>
+<select id="fyVoiceSelect">
+<option value="">Standaardstem</option>
+</select>
+
+<label for="fySpeed">Spreeksnelheid</label>
+<input id="fySpeed" type="range"
+min="0.7" max="1.3" step="0.1" value="1">
+
+<label for="fyPitch">Toonhoogte</label>
+<input id="fyPitch" type="range"
+min="0.7" max="1.3" step="0.1" value="1">
+
+<p id="fyVoiceInfo" role="status"></p>
+`;
+
+test.before(panel);
+
+const select=document.getElementById('fyVoiceSelect');
+const speed=document.getElementById('fySpeed');
+const pitch=document.getElementById('fyPitch');
+const info=document.getElementById('fyVoiceInfo');
+
+const key='fyVoiceSettings16';
+
+let saved={};
+
+try{
+saved=JSON.parse(localStorage.getItem(key)) || {};
+}catch(e){}
+
+speed.value=saved.speed || 1;
+pitch.value=saved.pitch || 1;
+
+function loadVoices(){
+
+if(!window.speechSynthesis)return;
+
+const current=select.value || saved.voice || '';
+
+select.innerHTML='';
+select.add(new Option('Standaardstem',''));
+
+const voices=speechSynthesis.getVoices()
+.filter(v=>v.lang.toLowerCase().startsWith('nl'));
+
+voices.forEach(v=>{
+select.add(new Option(
+v.name+' ('+v.lang+')',v.voiceURI
+));
+});
+
+select.value=current;
+
+if(select.selectedIndex<0)select.selectedIndex=0;
+
+info.textContent=voices.length
+? voices.length+' Nederlandse stemmen beschikbaar.'
+: 'Geen extra Nederlandse stemmen beschikbaar.';
+
+}
+
+if(window.speechSynthesis){
+loadVoices();
+speechSynthesis.addEventListener(
+'voiceschanged',loadVoices
+);
+}
+
+test.onclick=function(){
+
+if(!window.speechSynthesis){
+info.textContent='Spraak niet beschikbaar.';
+return;
+}
+
+speechSynthesis.cancel();
+
+const name=document.getElementById('fyName').value;
+
+const speech=new SpeechSynthesisUtterance(
+'Hallo, ik ben '+name+
+'. Dit is mijn nieuwe Forever You stem.'
+);
+
+speech.lang='nl-NL';
+
+const selected=speechSynthesis.getVoices()
+.find(v=>v.voiceURI===select.value);
+
+if(selected)speech.voice=selected;
+
+speech.rate=Number(speed.value);
+speech.pitch=Number(pitch.value);
+
+speechSynthesis.speak(speech);
+
+};
+
+save.addEventListener('click',function(){
+
+try{
+saved={
+voice:select.value,
+speed:speed.value,
+pitch:pitch.value
+};
+
+localStorage.setItem(key,JSON.stringify(saved));
+
+info.textContent='Steminstellingen opgeslagen.';
+
+}catch(e){
+info.textContent='Opslaan niet beschikbaar.';
+}
+
+});
+
+const reset=document.getElementById('fyResetAvatar');
+
+if(reset)reset.addEventListener('click',function(){
+
+try{localStorage.removeItem(key)}catch(e){}
+
+saved={};
+select.selectedIndex=0;
+speed.value=1;
+pitch.value=1;
+
+info.textContent='Steminstellingen gewist.';
+
+});
+
+const footer=document.querySelector('footer');
+
+if(footer)footer.textContent=
+'Forever You · V1.6 · Voice Selection';
+
+})();
+</script>
+
  </body>
 </html>
 
