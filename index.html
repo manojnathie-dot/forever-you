@@ -1786,6 +1786,88 @@ footer.textContent=
 })();
 </script>
 
+<script>
+(function(){
+const ask=document.getElementById('memoryAsk');
+const question=document.getElementById('memoryQuestion');
+const reply=document.getElementById('demoReply');
+
+if(!ask || !question || !reply)return;
+
+let lastMemory=null;
+let lastTime=0;
+
+function resetContext(){
+lastMemory=null;
+lastTime=0;
+}
+
+ask.addEventListener('click',function(){
+const original=question.value.trim();
+
+if(!original)return;
+
+const memories=data.filter(
+item=>item.type==='moments'
+);
+
+if(!memories.includes(lastMemory)){
+resetContext();
+}
+
+const followUp=/\b(daar|toen|daarna|erover|verder)\b/i.test(original);
+
+if(followUp && lastMemory &&
+Date.now()-lastTime<300000){
+
+question.value=lastMemory.text;
+
+queueMicrotask(()=>{
+question.value=original;
+});
+
+}
+
+queueMicrotask(()=>{
+const answer=reply.textContent;
+
+const found=memories.find(
+item=>answer.includes(item.text)
+);
+
+if(found){
+lastMemory=found;
+lastTime=Date.now();
+}else{
+resetContext();
+}
+});
+
+},true);
+
+const previousGo=window.go;
+
+window.go=function(id){
+resetContext();
+return previousGo.apply(this,arguments);
+};
+
+const stop=document.getElementById('fyLiveStop');
+if(stop)stop.addEventListener('click',resetContext);
+
+const start=document.getElementById('fyLiveStart');
+if(start)start.addEventListener('click',resetContext);
+
+const footer=document.querySelector('footer');
+
+if(footer){
+footer.textContent=
+'Forever You · V1.9 · Smart Memory';
+}
+
+})();
+</script>
+
  </body>
 </html>
 
