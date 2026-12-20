@@ -1084,7 +1084,163 @@ document.querySelector('footer').textContent=
   }
 })();
 </script>
+<script>
+(function(){
+const mic=document.getElementById('voiceMic');
+const ask=document.getElementById('memoryAsk');
+const question=document.getElementById('memoryQuestion');
+const reply=document.getElementById('demoReply');
+const Recognition=window.SpeechRecognition ||
+window.webkitSpeechRecognition;
 
+if(!mic || !ask || !question || !reply)return;
+
+const start=document.createElement('button');
+const stop=document.createElement('button');
+const info=document.createElement('p');
+
+start.type='button';
+stop.type='button';
+start.textContent='🎙️ Start livegesprek';
+stop.textContent='⏹ Beëindig gesprek';
+stop.className='secondary';
+stop.disabled=true;
+info.setAttribute('aria-live','polite');
+
+mic.after(start,stop,info);
+
+let active=false;
+let recognition=null;
+let timer=null;
+
+function finish(message){
+active=false;
+clearTimeout(timer);
+if(recognition){
+recognition.abort();
+recognition=null;
+}
+window.speechSynthesis.cancel();
+start.disabled=false;
+stop.disabled=true;
+info.textContent=message;
+}
+
+function listen(){
+if(!active)return;
+
+if(document.hidden || !mic.getClientRects().length){
+finish('Gesprek beëindigd.');
+return;
+}
+
+let text='';
+const r=new Recognition();
+recognition=r;
+r.lang='nl-NL';
+r.continuous=false;
+r.interimResults=false;
+
+r.onresult=function(e){
+text=e.results[0][0].transcript;
+};
+
+r.onerror=function(){
+if(active)finish('Microfoon gestopt. Probeer opnieuw.');
+};
+
+r.onend=function(){
+if(!active)return;
+recognition=null;
+
+if(!text.trim()){
+finish('Geen vraag verstaan. Start opnieuw.');
+return;
+}
+
+question.value=text;
+info.textContent='Avatar antwoordt...';
+ask.click();
+
+let checks=0;
+let spoken=false;
+
+function wait(){
+if(!active)return;
+
+if(window.speechSynthesis.speaking ||
+window.speechSynthesis.pending){
+spoken=true;
+}
+
+if(spoken &&
+!window.speechSynthesis.speaking &&
+!window.speechSynthesis.pending){
+timer=setTimeout(listen,600);
+return;
+}
+
+checks++;
+
+if(checks>300 || (!spoken && checks>20)){
+finish('Automatische spraak niet beschikbaar.');
+return;
+}
+
+timer=setTimeout(wait,200);
+}
+
+timer=setTimeout(wait,200);
+};
+
+try{
+r.start();
+info.textContent='🟢 Avatar luistert...';
+}catch(e){
+finish('Microfoon kon niet starten.');
+}
+}
+
+start.onclick=function(){
+if(active)return;
+
+if(!Recognition || !window.speechSynthesis){
+info.textContent='Livegesprek niet ondersteund.';
+return;
+}
+
+if(!confirm('Start livegesprek met microfoon? Gebruik uitsluitend fictieve testgegevens. Spraakherkenning kan via de browserdienst worden verwerkt.'))return;
+
+active=true;
+start.disabled=true;
+stop.disabled=false;
+listen();
+};
+
+stop.onclick=function(){
+finish('Gesprek beëindigd.');
+};
+
+document.addEventListener('visibilitychange',function(){
+if(document.hidden && active){
+finish('Gesprek beëindigd.');
+}
+});
+
+const oldGo=window.go;
+if(typeof oldGo==='function'){
+window.go=function(){
+if(active)finish('Gesprek beëindigd.');
+return oldGo.apply(this,arguments);
+};
+}
+
+const footer=document.querySelector('footer');
+if(footer){
+footer.textContent='Forever You · V1.2 · Live Conversation';
+}
+})();
+</script>
  </body>
 </html>
 
