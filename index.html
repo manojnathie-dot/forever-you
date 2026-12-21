@@ -1750,6 +1750,22 @@ function reset(){active=null;position=-1;}
 function answer(raw){
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').trim();
 if(!q)return 'Typ eerst een vraag.';
+
+// V3.0: use only explicitly saved fictional profile answers.
+const profileRules=[
+ ['Humor',/\b(humor|waar.*lach\w*|wat.*grappig|wat.*lachen)\b/],
+ ['Emoties',/\b(wat.*gelukkig|waar.*blij van|wat.*blij)\b/],
+ ['Levenslessen',/\b(levensles\w*|advies|raad meegeven)\b/],
+ ['Karakter',/\b(karakter|hoe.*reageer.*(tegenzit|tegenslag)|hoe.*omgaan.*tegenslag)\b/],
+ ['Gewoontes',/\b(gewoonte\w*|uitspraken|wat zeg je vaak)\b/]
+];
+const match=profileRules.find(([,pattern])=>pattern.test(q));
+if(match){
+ let profile={};try{profile=JSON.parse(localStorage.getItem('fyTraining27')||'{}')||{};}catch(e){}
+ const value=profile[match[0]];
+ return typeof value==='string'&&value.trim()?value.trim():'Voor dit onderwerp is nog geen persoonlijkheidsantwoord opgeslagen.';
+}
+
 if(/^(wat leuk|leuk|heel leuk|wat mooi|mooi|geweldig|fantastisch|bijzonder|wat bijzonder|super|tof|wat fijn|fijn)$/.test(q))return react('positive');
 if(/^(bedankt|dank je|dankjewel|dank je wel|thanks)$/.test(q))return react('thanks');
 if(/^(haha|hahaha|wat grappig|grappig|dat is grappig)$/.test(q))return react('funny');
@@ -1857,9 +1873,9 @@ refresh();load();document.querySelector('footer').textContent='Forever You · V2
  reply.after(panel);const field=panel.querySelector('select'),status=panel.querySelector('[role=status]');
  function update(){let mood=field.value;const t=(document.getElementById('memoryQuestion').value+' '+reply.textContent).toLowerCase();if(mood==='auto'){mood=/\b(verdrietig|moeilijk|jammer|verdriet)\b/.test(t)?'kind':/\b(serieus|belangrijk)\b/.test(t)?'serious':/\b(leuk|grappig|haha|geweldig|fijn|vrolijk)\b/.test(t)?'happy':'neutral';}head.dataset.emotion=mood;status.textContent='Uitdrukking: '+({neutral:'Neutraal',happy:'Vrolijk',serious:'Serieus',kind:'Meelevend'})[mood];}
  field.addEventListener('change',update);new MutationObserver(update).observe(reply,{childList:true,characterData:true,subtree:true});update();
- document.querySelector('footer').textContent='Forever You · V2.9.5 · App Resume Fix';
+ document.querySelector('footer').textContent='Forever You · V3.0 · Personality & Memory Integration';
 })();
 </script>
-<script>document.querySelector('footer').textContent='Forever You · V2.9.5 · App Resume Fix';</script>
+<script>document.querySelector('footer').textContent='Forever You · V3.0 · Personality & Memory Integration';</script>
 </body>
 </html>
