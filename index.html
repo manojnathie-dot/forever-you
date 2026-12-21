@@ -1067,109 +1067,51 @@ info.setAttribute('aria-live','polite');
 
 mic.after(start,stop,info);
 
-let active=false;
-let recognition=null;
-let timer=null;
-let endTimer=null;
-let listenTimer=null;
-let speechDone=null;
-
+let active=false, recognition=null, timer=null, watchdog=null, speechDone=null;
+let cycle=0, retries=0;
+const diagnostic=document.createElement('p');
+diagnostic.className='note'; diagnostic.setAttribute('role','status'); info.after(diagnostic);
+function log(message){diagnostic.textContent='Luisterdiagnose · ronde '+cycle+' · '+message;}
 function finish(message){
-active=false;
-if(speechDone)reply.removeEventListener('fySpeechEnded',speechDone);
-speechDone=null;
-clearTimeout(timer);
-clearTimeout(endTimer);
-clearTimeout(listenTimer);
-if(recognition){
-const old=recognition;
-recognition=null;
-old.onend=old.onerror=old.onresult=null;
-try{old.abort();}catch(e){}
+ active=false; clearTimeout(timer); clearTimeout(watchdog);
+ if(speechDone)reply.removeEventListener('fySpeechEnded',speechDone);
+ speechDone=null;
+ const old=recognition; recognition=null;
+ if(old){old.onend=old.onerror=old.onresult=null;try{old.abort();}catch(e){}}
+ speechSynthesis.cancel(); start.disabled=false; stop.disabled=true; info.textContent=message;
 }
-window.speechSynthesis.cancel();
-start.disabled=false;
-stop.disabled=true;
-info.textContent=message;
-}
-
 function listen(){
-if(!active)return;
-
-if(document.hidden || !start.getClientRects().length){
-finish('Gesprek beëindigd.');
-return;
-}
-
-let text='';
-const r=new Recognition();
-recognition=r;
-r.lang='nl-NL';
-r.continuous=false;
-r.interimResults=false;
-
-r.onstart=function(){if(active&&recognition===r)info.textContent='🟢 Avatar luistert...';};
-r.onresult=function(e){
-if(!active||recognition!==r||text)return;
-text=Array.from(e.results).filter(x=>x.isFinal!==false).map(x=>x[0].transcript).join(' ').trim();
-if(!text)return;
-question.value=text;
-info.textContent='Vraag herkend...';
-clearTimeout(listenTimer);
-endTimer=setTimeout(()=>{if(recognition===r){try{r.abort();}catch(e){}complete();}},1200);
-try{r.abort();}catch(e){complete();}
-};
-r.onerror=function(e){
-if(!active||recognition!==r)return;
-if(text){complete();return;}
-finish('Microfoon gestopt ('+(e.error||'onbekend')+'). Start opnieuw of typ je vraag.');
-};
-r.onend=complete;
-function complete(){
-if(!active || recognition!==r)return;
-clearTimeout(endTimer);
-clearTimeout(listenTimer);
-recognition=null;
-r.onend=r.onerror=r.onresult=null;
-
-if(!text.trim()){
-finish('Geen vraag verstaan. Start opnieuw.');
-return;
-}
-
-question.value=text;
-info.textContent='Avatar antwoordt...';
-function resume(){
-if(!active)return;
-clearTimeout(timer);
-if(speechDone)reply.removeEventListener('fySpeechEnded',speechDone);
-speechDone=null;
-info.textContent='Microfoon wordt opnieuw gestart...';
-timer=setTimeout(listen,1500);
-}
-speechDone=resume;
-reply.addEventListener('fySpeechEnded',speechDone,{once:true});
-ask.click();
-let checks=0, spoken=false;
-function wait(){
-if(!active||!speechDone)return;
-const busy=speechSynthesis.speaking||speechSynthesis.pending;
-if(busy)spoken=true;
-if(spoken&&!busy){resume();return;}
-if(++checks>300||(!spoken&&checks>30)){finish('Automatische spraak niet beschikbaar.');return;}
-timer=setTimeout(wait,200);
-}
-timer=setTimeout(wait,200);
-};
-
-try{
-question.value='';
-info.textContent='Microfoon wordt gestart...';
-r.start();
-listenTimer=setTimeout(()=>{if(active&&recognition===r)finish('Geen vraag ontvangen. Start opnieuw of typ je vraag.');},25000);
-}catch(e){
-finish('Microfoon kon niet starten.');
-}
+ if(!active)return;
+ if(document.hidden||!start.getClientRects().length){finish('Gesprek beëindigd.');return;}
+ cycle++; let text='', ended=false, error='';
+ const r=new Recognition(); recognition=r;
+ r.lang='nl-NL'; r.continuous=false; r.interimResults=true;
+ const valid=()=>active&&recognition===r;
+ r.onstart=()=>{if(valid()){info.textContent='🟢 Avatar luistert...';log('herkenning gestart');}};
+ r.onaudiostart=()=>{if(valid())log('audio actief');};
+ r.onspeechstart=()=>{if(valid())log('spraak gedetecteerd');};
+ r.onresult=e=>{
+  if(!valid())return;
+  const results=Array.from(e.results);
+  const final=results.filter(x=>x.isFinal).map(x=>x[0].transcript).join(' ').trim();
+  log(final?'definitieve vraag ontvangen':'voorlopige spraak ontvangen');
+  if(final){text=final;question.value=text;info.textContent='Vraag herkend...';}
+ };
+ r.onerror=e=>{if(valid()){error=e.error||'onbekend';log('fout: '+error);}};
+ r.onend=()=>{
+  if(!valid()||ended)return;ended=true;clearTimeout(watchdog);recognition=null;
+  if(!text){
+   if((!error||error==='no-speech'||error==='aborted')&&retries++<1){log('geen resultaat; nieuwe poging');timer=setTimeout(listen,1800);return;}
+   finish('Geen vraag ontvangen. Start opnieuw of typ je vraag.');return;
+  }
+  retries=0;question.value=text;info.textContent='Avatar antwoordt...';log('vraag verwerkt; wacht op antwoord');
+  let spoken=false, checks=0;
+  function resume(){if(!active||!speechDone)return;reply.removeEventListener('fySpeechEnded',speechDone);speechDone=null;clearTimeout(timer);info.textContent='Microfoon wordt opnieuw gestart...';log('antwoord klaar');timer=setTimeout(listen,2200);}
+  speechDone=resume;reply.addEventListener('fySpeechEnded',resume,{once:true});ask.click();
+  function wait(){if(!active||!speechDone)return;const busy=speechSynthesis.speaking||speechSynthesis.pending;if(busy)spoken=true;if(spoken&&!busy){resume();return;}if(++checks>300||(!spoken&&checks>30)){finish('Automatische spraak niet beschikbaar.');return;}timer=setTimeout(wait,200);}
+  timer=setTimeout(wait,200);
+ };
+ try{question.value='';info.textContent='Microfoon wordt gestart...';log('start aangevraagd');r.start();watchdog=setTimeout(()=>{if(valid()){log('tijd verstreken; herkenning stoppen');try{r.stop();}catch(e){} timer=setTimeout(()=>{if(valid())finish('Microfoon reageert niet. Start opnieuw.');},2500);}},20000);}catch(e){log('startfout: '+e.name);finish('Microfoon kon niet starten.');}
 }
 
 start.onclick=function(){
@@ -1183,6 +1125,7 @@ return;
 if(!confirm('Start livegesprek met microfoon? Gebruik uitsluitend fictieve testgegevens. Spraakherkenning kan via de browserdienst worden verwerkt.'))return;
 
 active=true;
+cycle=0;retries=0;
 start.disabled=true;
 stop.disabled=false;
 listen();
@@ -1894,9 +1837,9 @@ refresh();load();document.querySelector('footer').textContent='Forever You · V2
  reply.after(panel);const field=panel.querySelector('select'),status=panel.querySelector('[role=status]');
  function update(){let mood=field.value;const t=(document.getElementById('memoryQuestion').value+' '+reply.textContent).toLowerCase();if(mood==='auto'){mood=/\b(verdrietig|moeilijk|jammer|verdriet)\b/.test(t)?'kind':/\b(serieus|belangrijk)\b/.test(t)?'serious':/\b(leuk|grappig|haha|geweldig|fijn|vrolijk)\b/.test(t)?'happy':'neutral';}head.dataset.emotion=mood;status.textContent='Uitdrukking: '+({neutral:'Neutraal',happy:'Vrolijk',serious:'Serieus',kind:'Meelevend'})[mood];}
  field.addEventListener('change',update);new MutationObserver(update).observe(reply,{childList:true,characterData:true,subtree:true});update();
- document.querySelector('footer').textContent='Forever You · V2.9.3 · Live Conversation Fix';
+ document.querySelector('footer').textContent='Forever You · V2.9.4 · New Listening Engine';
 })();
 </script>
-<script>document.querySelector('footer').textContent='Forever You · V2.9.3 · Live Conversation Fix';</script>
+<script>document.querySelector('footer').textContent='Forever You · V2.9.4 · New Listening Engine';</script>
 </body>
 </html>
