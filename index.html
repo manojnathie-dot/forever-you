@@ -1135,12 +1135,32 @@ stop.onclick=function(){
 finish('Gesprek beëindigd.');
 };
 
-document.addEventListener('visibilitychange',function(){
-if(document.hidden && active){
-finish('Gesprek beëindigd. Start opnieuw om te luisteren.');
+// iOS can retain a suspended speech service even after abort().
+let suspended=false;
+const resumeKey='fyResume295';
+function suspend(){
+ if(!document.getElementById('testConversation').classList.contains('active'))return;
+ suspended=true;
+ finish('Gesprek beëindigd.');
+ log('app verlaten; microfoon afgesloten');
 }
+function restore(){
+ if(!suspended||document.hidden)return;
+ suspended=false;
+ // Reload the document to discard the old WebKit speech context.
+ try{sessionStorage.setItem(resumeKey,'1');}catch(e){log('Heropen de app volledig.');return;}
+ location.reload();
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();else restore();});
+window.addEventListener('pagehide',suspend);
+window.addEventListener('pageshow',restore);
+window.addEventListener('focus',restore);
+window.addEventListener('load',()=>{
+ try{if(sessionStorage.getItem(resumeKey)!=='1')return;sessionStorage.removeItem(resumeKey);}catch(e){return;}
+ window.go('testConversation');
+ info.textContent='App vernieuwd. Druk op Start livegesprek.';
+ log('nieuwe app-sessie; wacht op toestemming');
 });
-window.addEventListener('pagehide',()=>{if(active)finish('Gesprek beëindigd. Start opnieuw.');});
 
 const oldGo=window.go;
 if(typeof oldGo==='function'){
@@ -1837,9 +1857,9 @@ refresh();load();document.querySelector('footer').textContent='Forever You · V2
  reply.after(panel);const field=panel.querySelector('select'),status=panel.querySelector('[role=status]');
  function update(){let mood=field.value;const t=(document.getElementById('memoryQuestion').value+' '+reply.textContent).toLowerCase();if(mood==='auto'){mood=/\b(verdrietig|moeilijk|jammer|verdriet)\b/.test(t)?'kind':/\b(serieus|belangrijk)\b/.test(t)?'serious':/\b(leuk|grappig|haha|geweldig|fijn|vrolijk)\b/.test(t)?'happy':'neutral';}head.dataset.emotion=mood;status.textContent='Uitdrukking: '+({neutral:'Neutraal',happy:'Vrolijk',serious:'Serieus',kind:'Meelevend'})[mood];}
  field.addEventListener('change',update);new MutationObserver(update).observe(reply,{childList:true,characterData:true,subtree:true});update();
- document.querySelector('footer').textContent='Forever You · V2.9.4 · New Listening Engine';
+ document.querySelector('footer').textContent='Forever You · V2.9.5 · App Resume Fix';
 })();
 </script>
-<script>document.querySelector('footer').textContent='Forever You · V2.9.4 · New Listening Engine';</script>
+<script>document.querySelector('footer').textContent='Forever You · V2.9.5 · App Resume Fix';</script>
 </body>
 </html>
