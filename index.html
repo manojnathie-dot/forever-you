@@ -1711,6 +1711,30 @@ const ask=document.getElementById('memoryAsk');
 const question=document.getElementById('memoryQuestion');
 const reply=document.getElementById('demoReply');
 let active=null, position=-1;
+const personalityKey='fyPersonality26';
+const styleField=document.createElement('select');
+styleField.id='fyPersonality';
+const label=document.createElement('label');
+label.textContent='Gespreksstijl (demo)';
+label.htmlFor=styleField.id;
+for(const [value,name] of [['calm','Rustig'],['cheerful','Vrolijk'],['serious','Serieus']])styleField.add(new Option(name,value));
+const studio=document.getElementById('fyStudio');
+const save=document.getElementById('fySaveAvatar');
+save.before(label,styleField);
+try{styleField.value=localStorage.getItem(personalityKey)||'calm';}catch(e){}
+if(!styleField.value)styleField.value='calm';
+styleField.addEventListener('change',()=>{try{localStorage.setItem(personalityKey,styleField.value);}catch(e){}});
+function resetStyle(){styleField.value='calm';try{localStorage.removeItem(personalityKey);}catch(e){}}
+document.getElementById('fyResetAvatar').addEventListener('click',resetStyle);
+document.querySelector('#settings button').addEventListener('click',resetStyle);
+const counts={};
+const phrases={
+ calm:{positive:['Leuk dat je dat zegt!','Wat fijn!'],thanks:['Graag gedaan.','Geen probleem.'],funny:['Dat klinkt grappig!','Een vrolijke opmerking!'],serious:['Dat klinkt serieus.','Dat is een belangrijk onderwerp.']},
+ cheerful:{positive:['Wat leuk!','Dat klinkt geweldig!'],thanks:['Graag gedaan!','Met plezier!'],funny:['Haha, wat grappig!','Dat is een leuke opmerking!'],serious:['Dat klinkt serieus.','Dat verdient aandacht.']},
+ serious:{positive:['Fijn om te horen.','Dank voor je reactie.'],thanks:['Graag gedaan.','Geen dank.'],funny:['Dat is een grappige opmerking.','Een luchtige reactie.'],serious:['Dat is een serieus onderwerp.','Dat verdient aandacht.']}
+};
+function react(kind){const style=styleField.value||'calm';const key=style+kind;const options=phrases[style][kind];const n=counts[key]||0;counts[key]=n+1;return options[n%options.length]+(kind==='positive'?(active?' Wil je er nog iets over weten?':' Over welke herinnering wil je iets weten?'):'');}
+
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const stop=new Set('ik je jij de het een was waren is in op te van naar met en wat waar hoe wie wanneer heb heeft ging deed vertel over mij me eens iets jouw jou daarna daar toen vervolgens herinnering kreeg krijg gekregen cadeau cadeautje gegeven welk welke favoriete samen oud jaar at aten gegeten voelde gedaan doen'.split(' '));
 const words=s=>norm(s).match(/[a-z0-9]+/g)?.filter(w=>w.length>2&&!stop.has(w))||[];
@@ -1727,8 +1751,10 @@ function reset(){active=null;position=-1;}
 function answer(raw){
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').trim();
 if(!q)return 'Typ eerst een vraag.';
-if(/^(wat leuk|leuk|heel leuk|wat mooi|mooi|geweldig|fantastisch|bijzonder|wat bijzonder|super|tof|wat fijn|fijn)$/.test(q))return 'Wil je nog iets weten over deze herinnering?';
-if(/^(bedankt|dank je|dankjewel|dank je wel|thanks)$/.test(q))return 'Graag gedaan.';
+if(/^(wat leuk|leuk|heel leuk|wat mooi|mooi|geweldig|fantastisch|bijzonder|wat bijzonder|super|tof|wat fijn|fijn)$/.test(q))return react('positive');
+if(/^(bedankt|dank je|dankjewel|dank je wel|thanks)$/.test(q))return react('thanks');
+if(/^(haha|hahaha|wat grappig|grappig|dat is grappig)$/.test(q))return react('funny');
+if(/^(dat is serieus|wat ernstig|dat klinkt ernstig)$/.test(q))return react('serious');
 if(/^(hallo|hoi|hey|goedemorgen|goedenavond)$/.test(q))return 'Hallo! Over welke opgeslagen herinnering wil je iets weten?';
 if(/^(vertel verder|vertel meer|en toen|en daarna|wat gebeurde er toen|wat gebeurde er daarna)$/.test(q))q='wat deed je daarna';
 q=q.replace(/\b(ontving|ontvangen)\b/g,'kreeg').replace(/\b(presentje|geschenk)\b/g,'cadeau').replace(/\b(geconsumeerd|opgegeten)\b/g,'gegeten').replace(/\b(op welke plek|in welke stad|in welk land)\b/g,'waar').replace(/\b(wat heb je daar gedaan|wat heb jij daar gedaan|wat deed jij daar)\b/g,'wat deed je daar');
@@ -1755,7 +1781,7 @@ question.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();a
 const oldGo=window.go;
 window.go=function(){reset();return oldGo.apply(this,arguments);};
 ['fyLiveStart','fyLiveStop'].forEach(id=>document.getElementById(id)?.addEventListener('click',reset));
-document.querySelector('footer').textContent='Forever You · V2.5 · Intelligent Conversation';
+document.querySelector('footer').textContent='Forever You · V2.6 · Natural Personality';
 })();
 </script>
 </body>
