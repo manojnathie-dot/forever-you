@@ -794,6 +794,11 @@ try {
     speech.pitch = Number(settings.pitch);
 
 } catch(e) {}
+// V2.6.1: apply the selected personality to spoken replies.
+const personality = document.getElementById('fyPersonality')?.value || 'calm';
+const profile = ({calm:[0.85,0.95],cheerful:[1.15,1.15],serious:[0.95,0.82]})[personality] || [1,1];
+speech.rate = Math.max(0.5, Math.min(2, speech.rate * profile[0]));
+speech.pitch = Math.max(0, Math.min(2, speech.pitch * profile[1]));
 synth.speak(speech);
 }
 
@@ -1755,7 +1760,7 @@ if(/^(wat leuk|leuk|heel leuk|wat mooi|mooi|geweldig|fantastisch|bijzonder|wat b
 if(/^(bedankt|dank je|dankjewel|dank je wel|thanks)$/.test(q))return react('thanks');
 if(/^(haha|hahaha|wat grappig|grappig|dat is grappig)$/.test(q))return react('funny');
 if(/^(dat is serieus|wat ernstig|dat klinkt ernstig)$/.test(q))return react('serious');
-if(/^(hallo|hoi|hey|goedemorgen|goedenavond)$/.test(q))return 'Hallo! Over welke opgeslagen herinnering wil je iets weten?';
+if(/^(hallo|hoi|hey|goedemorgen|goedenavond)$/.test(q))return ({calm:'Hallo. Neem gerust de tijd. Over welke herinnering wil je iets weten?',cheerful:'Hoi! Wat leuk! Welke herinnering zullen we bespreken?',serious:'Hallo. Welke opgeslagen herinnering wil je bespreken?'})[styleField.value];
 if(/^(vertel verder|vertel meer|en toen|en daarna|wat gebeurde er toen|wat gebeurde er daarna)$/.test(q))q='wat deed je daarna';
 q=q.replace(/\b(ontving|ontvangen)\b/g,'kreeg').replace(/\b(presentje|geschenk)\b/g,'cadeau').replace(/\b(geconsumeerd|opgegeten)\b/g,'gegeten').replace(/\b(op welke plek|in welke stad|in welk land)\b/g,'waar').replace(/\b(wat heb je daar gedaan|wat heb jij daar gedaan|wat deed jij daar)\b/g,'wat deed je daar');
 const memories=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
@@ -1781,7 +1786,7 @@ question.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();a
 const oldGo=window.go;
 window.go=function(){reset();return oldGo.apply(this,arguments);};
 ['fyLiveStart','fyLiveStop'].forEach(id=>document.getElementById(id)?.addEventListener('click',reset));
-document.querySelector('footer').textContent='Forever You · V2.6 · Natural Personality';
+document.querySelector('footer').textContent='Forever You · V2.6.1 · Personality Improvement';
 })();
 </script>
 </body>
