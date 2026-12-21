@@ -1058,8 +1058,10 @@ function finish(message){
 active=false;
 clearTimeout(timer);
 if(recognition){
-recognition.abort();
+const old=recognition;
 recognition=null;
+old.onend=old.onerror=old.onresult=null;
+try{old.abort();}catch(e){}
 }
 window.speechSynthesis.cancel();
 start.disabled=false;
@@ -1070,7 +1072,7 @@ info.textContent=message;
 function listen(){
 if(!active)return;
 
-if(document.hidden || !mic.getClientRects().length){
+if(document.hidden || !start.getClientRects().length){
 finish('Gesprek beëindigd.');
 return;
 }
@@ -1087,11 +1089,11 @@ text=e.results[0][0].transcript;
 };
 
 r.onerror=function(){
-if(active)finish('Microfoon gestopt. Probeer opnieuw.');
+if(active && recognition===r)finish('Microfoon gestopt. Probeer opnieuw.');
 };
 
 r.onend=function(){
-if(!active)return;
+if(!active || recognition!==r)return;
 recognition=null;
 
 if(!text.trim()){
@@ -1164,9 +1166,10 @@ finish('Gesprek beëindigd.');
 
 document.addEventListener('visibilitychange',function(){
 if(document.hidden && active){
-finish('Gesprek beëindigd.');
+finish('Gesprek beëindigd. Start opnieuw om te luisteren.');
 }
 });
+window.addEventListener('pagehide',()=>{if(active)finish('Gesprek beëindigd. Start opnieuw.');});
 
 const oldGo=window.go;
 if(typeof oldGo==='function'){
@@ -1861,9 +1864,9 @@ refresh();load();document.querySelector('footer').textContent='Forever You · V2
  const panel=document.createElement('div');panel.className='entry';
  panel.innerHTML='<p class="note">Gezichtsuitdrukking testen (demo)</p><select aria-label="Gezichtsuitdrukking"><option value="auto">Automatisch</option><option value="neutral">Neutraal</option><option value="happy">Vrolijk</option><option value="serious">Serieus</option><option value="kind">Meelevend</option></select><p class="note" role="status"></p>';
  reply.after(panel);const field=panel.querySelector('select'),status=panel.querySelector('[role=status]');
- function update(){let mood=field.value;const t=reply.textContent.toLowerCase();if(mood==='auto'){mood=/\b(verdrietig|moeilijk|jammer|verdriet)\b/.test(t)?'kind':/\b(serieus|belangrijk)\b/.test(t)?'serious':/\b(leuk|grappig|haha|geweldig|fijn|vrolijk)\b/.test(t)?'happy':'neutral';}head.dataset.emotion=mood;status.textContent='Uitdrukking: '+({neutral:'Neutraal',happy:'Vrolijk',serious:'Serieus',kind:'Meelevend'})[mood];}
+ function update(){let mood=field.value;const t=(document.getElementById('memoryQuestion').value+' '+reply.textContent).toLowerCase();if(mood==='auto'){mood=/\b(verdrietig|moeilijk|jammer|verdriet)\b/.test(t)?'kind':/\b(serieus|belangrijk)\b/.test(t)?'serious':/\b(leuk|grappig|haha|geweldig|fijn|vrolijk)\b/.test(t)?'happy':'neutral';}head.dataset.emotion=mood;status.textContent='Uitdrukking: '+({neutral:'Neutraal',happy:'Vrolijk',serious:'Serieus',kind:'Meelevend'})[mood];}
  field.addEventListener('change',update);new MutationObserver(update).observe(reply,{childList:true,characterData:true,subtree:true});update();
- document.querySelector('footer').textContent='Forever You · V2.9 · Emotional Expression';
+ document.querySelector('footer').textContent='Forever You · V2.9.1 · Voice Recovery';
 })();
 </script>
 </body>
