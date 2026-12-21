@@ -1789,5 +1789,26 @@ window.go=function(){reset();return oldGo.apply(this,arguments);};
 document.querySelector('footer').textContent='Forever You · V2.6.1 · Personality Improvement';
 })();
 </script>
+<script>
+(function(){
+const key='fyTraining27';
+const questions=[['Humor','Waar moet jij altijd om lachen?'],['Emoties','Wat maakt jou gelukkig?'],['Levenslessen','Welke levensles zou je willen meegeven?'],['Karakter','Hoe reageer je als iets tegenzit?'],['Gewoontes','Welke uitspraken gebruik je vaak?']];
+let answers={};try{answers=JSON.parse(localStorage.getItem(key))||{};}catch(e){};
+const panel=document.createElement('div');panel.className='entry';
+panel.innerHTML='<h3>Persoonlijkheid trainen</h3><p class="note">Gebruik uitsluitend fictieve antwoorden. Dit is een oefenprofiel, nog geen AI-training.</p><p id="fyTrainingProgress"></p><select id="fyTrainingCategory"></select><p id="fyTrainingQuestion"></p><textarea id="fyTrainingAnswer" maxlength="1000" placeholder="Fictief antwoord"></textarea><button id="fyTrainingSave">Bewaar antwoord</button><button class="secondary" id="fyTrainingNext">Volgende opdracht</button><p class="note" id="fyTrainingStatus" role="status"></p>';
+document.getElementById('interview').append(panel);
+const profile=document.createElement('div');profile.className='entry';document.getElementById('avatar').append(profile);
+const select=panel.querySelector('select'), input=panel.querySelector('textarea'), status=panel.querySelector('#fyTrainingStatus');
+questions.forEach(([name],i)=>select.add(new Option(name,String(i))));
+function refresh(){const count=questions.filter(([name])=>typeof answers[name]==='string'&&answers[name].trim()).length;panel.querySelector('#fyTrainingProgress').textContent=count+' van 5 opdrachten voltooid';profile.replaceChildren();const h=document.createElement('h3');h.textContent='Mijn persoonlijkheidsprofiel';profile.append(h);questions.forEach(([name])=>{const p=document.createElement('p');p.textContent=name+': '+(answers[name]||'Nog niet ingevuld');profile.append(p);});}
+function load(){const [name,q]=questions[Number(select.value)];panel.querySelector('#fyTrainingQuestion').textContent=q;input.value=answers[name]||'';status.textContent='';}
+function move(i){if(input.value!==(answers[questions[Number(select.value)][0]]||'')&&!confirm('Niet-opgeslagen wijzigingen verlaten?'))return;select.value=String(i);load();}
+let previous='0';select.onchange=()=>{const target=select.value;select.value=previous;move(Number(target));previous=select.value;};
+panel.querySelector('#fyTrainingNext').onclick=()=>{move((Number(select.value)+1)%5);previous=select.value;};
+panel.querySelector('#fyTrainingSave').onclick=()=>{const name=questions[Number(select.value)][0];const updated={...answers};if(input.value.trim())updated[name]=input.value.trim();else delete updated[name];try{localStorage.setItem(key,JSON.stringify(updated));answers=updated;input.value=answers[name]||'';refresh();status.textContent='Opgeslagen.';}catch(e){status.textContent='Opslaan is niet gelukt.';}};
+document.querySelector('#settings button')?.addEventListener('click',()=>{try{localStorage.removeItem(key);}catch(e){}answers={};refresh();load();});
+refresh();load();document.querySelector('footer').textContent='Forever You · V2.7 · Personality Training';
+})();
+</script>
 </body>
 </html>
