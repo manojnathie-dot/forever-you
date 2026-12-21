@@ -1810,5 +1810,32 @@ document.querySelector('#settings button')?.addEventListener('click',()=>{try{lo
 refresh();load();document.querySelector('footer').textContent='Forever You · V2.7 · Personality Training';
 })();
 </script>
+<style>
+#testConversation svg.fy-speaking {animation:none;filter:none}
+#fy28Head {transform-origin:100px 135px;animation:fy28Head 11s ease-in-out infinite}
+#fy28Body {transform-origin:100px 195px;animation:fy28Breath 4.8s ease-in-out infinite}
+.fy28Eye {transform-box:fill-box;transform-origin:center;animation:fy28Blink 6.7s linear infinite}
+#testConversation svg.fy-speaking #fyMouth {animation:fy28Talk .73s ease-in-out infinite}
+@keyframes fy28Head {0%,100%{transform:rotate(0)} 24%{transform:rotate(-2deg)} 48%{transform:rotate(1.5deg)} 70%,82%{transform:translateY(0)} 76%{transform:translateY(2px) rotate(1deg)}}
+@keyframes fy28Breath {0%,100%{transform:scaleY(1)} 50%{transform:scaleY(1.035)}}
+@keyframes fy28Blink {0%,43%,47%,91%,95%,100%{transform:scaleY(1)} 45%,93%{transform:scaleY(.08)}}
+@keyframes fy28Talk {0%,100%{transform:scale(.9,.65)} 19%{transform:scale(1,1.9)} 38%{transform:scale(.75,1.2)} 57%{transform:scale(1.05,2.1)} 78%{transform:scale(.85,.8)}}
+@media(prefers-reduced-motion:reduce){#fy28Head,#fy28Body,.fy28Eye,#testConversation svg.fy-speaking #fyMouth{animation:none!important}}
+</style>
+<script>
+(function(){
+ const svg=document.querySelector('#testConversation svg');
+ if(!svg||!svg.querySelector('#fyMouth'))return;
+ const parts=Array.from(svg.children);
+ if(parts.length!==12)return;
+ const ns='http://www.w3.org/2000/svg';
+ function group(id){const g=document.createElementNS(ns,'g');g.id=id;return g;}
+ const body=group('fy28Body'),head=group('fy28Head');
+ svg.append(body,head);body.append(parts[1],parts[2]);
+ parts.slice(3).forEach(p=>head.append(p));
+ for(const pair of [[6,8],[7,9]]){const eye=group('fy28Eye'+pair[0]);eye.setAttribute('class','fy28Eye');head.insertBefore(eye,parts[pair[0]]);eye.append(parts[pair[0]],parts[pair[1]]);}
+ document.querySelector('footer').textContent='Forever You · V2.8 · Natural Avatar Movement';
+})();
+</script>
 </body>
 </html>
