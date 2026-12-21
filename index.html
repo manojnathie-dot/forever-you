@@ -1877,5 +1877,33 @@ refresh();load();document.querySelector('footer').textContent='Forever You · V2
 })();
 </script>
 <script>document.querySelector('footer').textContent='Forever You · V3.0 · Personality & Memory Integration';</script>
+<style>
+.fy31portrait{display:block;width:220px;max-width:90%;aspect-ratio:1;object-fit:cover;border:2px solid #d9b77d;border-radius:50%;margin:12px auto}
+</style>
+<script>
+(function(){
+ const studio=document.getElementById('fyStudio'),face=document.getElementById('fyFace'),svg=document.querySelector('#testConversation svg');
+ if(!studio||!face||!svg)return;
+ const key='fyPortrait31';let generation=0,photo='';
+ const panel=document.createElement('div');panel.className='entry';
+ panel.innerHTML='<h3>Persoonlijke avatarfoto (demo)</h3><p class="note">Gebruik uitsluitend een fictief portret. De foto blijft in deze browser. Er wordt niets naar een server gestuurd. De foto is stilstaand; kies de illustratie voor gezichtsanimaties.</p><label for="fy31File">Kies een fictieve portretfoto</label><input id="fy31File" type="file" accept="image/jpeg,image/png,image/webp"><button type="button" class="secondary" id="fy31Remove">Verwijder foto</button><p class="note" id="fy31Status" role="status"></p>';
+ face.parentElement.after(panel);
+ const input=panel.querySelector('input'),status=panel.querySelector('#fy31Status');
+ const makeImage=()=>{const img=document.createElement('img');img.className='fy31portrait';img.alt='Fictieve persoonlijke avatar';img.hidden=true;return img;};
+ const preview=makeImage(),live=makeImage();face.after(preview);svg.after(live);
+ const note=document.createElement('p');note.className='note';note.textContent='Stilstaande avatarfoto (demo)';note.hidden=true;live.after(note);
+ function render(){for(const img of [preview,live]){img.hidden=!photo;if(photo)img.src=photo;else img.removeAttribute('src');}face.hidden=!!photo;svg.style.display=photo?'none':'';note.hidden=!photo;}
+ try{const stored=localStorage.getItem(key)||'';if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(stored))photo=stored;}catch(e){}render();
+ input.addEventListener('change',async()=>{const file=input.files[0];const token=++generation;if(!file)return;
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>15000000){status.textContent='Kies een JPG, PNG of WebP van maximaal 15 MB.';input.value='';return;}
+ status.textContent='Foto voorbereiden…';const url=URL.createObjectURL(file);
+ try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url;});if(token!==generation)return;
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=512;const size=Math.min(img.naturalWidth,img.naturalHeight);if(!size)throw Error('image');const ctx=canvas.getContext('2d');ctx.fillStyle='#101c2b';ctx.fillRect(0,0,512,512);ctx.drawImage(img,(img.naturalWidth-size)/2,(img.naturalHeight-size)/2,size,size,0,0,512,512);const next=canvas.toDataURL('image/jpeg',.82);localStorage.setItem(key,next);photo=next;render();status.textContent='✓ Foto lokaal opgeslagen.';
+ }catch(e){if(token===generation)status.textContent='Foto kon niet worden geopend of opgeslagen. Probeer een andere foto.';}finally{URL.revokeObjectURL(url);if(token===generation)input.value='';}});
+ function remove(){generation++;input.value='';try{localStorage.removeItem(key);photo='';render();status.textContent='Foto verwijderd.';}catch(e){status.textContent='Verwijderen is niet gelukt.';}}
+ panel.querySelector('#fy31Remove').addEventListener('click',remove);document.getElementById('fyResetAvatar').addEventListener('click',remove);document.querySelector('#settings button')?.addEventListener('click',remove);
+ document.querySelector('footer').textContent='Forever You · V3.1 · Personal Avatar';
+})();
+</script>
 </body>
 </html>
