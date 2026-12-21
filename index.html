@@ -410,6 +410,16 @@ icon:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 7h8M8 12h8M8 
 let status=[0,0,0,0];
 let answers=['','','',''];
 let current=0;
+const progressKey='fyCreatorProgress292';
+try{
+ const saved=JSON.parse(localStorage.getItem(progressKey)||'null');
+ if(saved){
+  if(Array.isArray(saved.status)&&saved.status.length===4)status=saved.status.map(v=>[0,1,2].includes(v)?v:0);
+  if(Array.isArray(saved.answers)&&saved.answers.length===4)answers=saved.answers.map(v=>typeof v==='string'?v:'');
+ }
+}catch(e){}
+function saveProgress(){try{localStorage.setItem(progressKey,JSON.stringify({status,answers}));return true;}catch(e){return false;}}
+
 
 const creator=document.getElementById('createAvatar');
 
@@ -460,6 +470,7 @@ Geen echte opnames of AI-generatie.
 window.openCreatorStep=function(i){
 current=i;
 if(status[i]===0)status[i]=1;
+saveProgress();
 const step=steps[i];
 
 detail.innerHTML=`
@@ -486,7 +497,9 @@ Er worden geen echte persoonsgegevens opgenomen.
 `;
 
 if(i>=2){
-document.getElementById('creatorAnswer').value=answers[i];
+const field=document.getElementById('creatorAnswer');
+field.value=answers[i];
+field.addEventListener('input',()=>{answers[i]=field.value;saveProgress();});
 }
 go('creatorDetail');
 };
@@ -494,6 +507,7 @@ go('creatorDetail');
 window.returnCreator=function(){
 const field=document.getElementById('creatorAnswer');
 if(field)answers[current]=field.value;
+saveProgress();
 dashboard();
 go('createAvatar');
 };
@@ -502,6 +516,7 @@ window.completeCreatorStep=function(){
 const field=document.getElementById('creatorAnswer');
 if(field)answers[current]=field.value;
 status[current]=2;
+if(!saveProgress())alert("Voortgang kon niet worden opgeslagen.");
 dashboard();
 go('createAvatar');
 };
@@ -527,6 +542,7 @@ const originalReset=resetButton.onclick;
 resetButton.onclick=function(){
 status=[0,0,0,0];
 answers=['','','',''];
+try{localStorage.removeItem(progressKey);}catch(e){}
 dashboard();
 originalReset.call(this);
 };
@@ -1053,10 +1069,14 @@ mic.after(start,stop,info);
 let active=false;
 let recognition=null;
 let timer=null;
+let endTimer=null;
+let listenTimer=null;
 
 function finish(message){
 active=false;
 clearTimeout(timer);
+clearTimeout(endTimer);
+clearTimeout(listenTimer);
 if(recognition){
 const old=recognition;
 recognition=null;
@@ -1085,16 +1105,27 @@ r.continuous=false;
 r.interimResults=false;
 
 r.onresult=function(e){
-text=e.results[0][0].transcript;
+if(!active||recognition!==r||text)return;
+text=Array.from(e.results).filter(x=>x.isFinal!==false).map(x=>x[0].transcript).join(' ').trim();
+if(!text)return;
+question.value=text;
+info.textContent='Vraag herkend...';
+clearTimeout(listenTimer);
+endTimer=setTimeout(()=>{if(recognition===r){try{r.abort();}catch(e){}complete();}},1200);
+try{r.stop();}catch(e){complete();}
 };
-
-r.onerror=function(){
-if(active && recognition===r)finish('Microfoon gestopt. Probeer opnieuw.');
+r.onerror=function(e){
+if(!active||recognition!==r)return;
+if(text){complete();return;}
+finish('Microfoon gestopt ('+(e.error||'onbekend')+'). Start opnieuw of typ je vraag.');
 };
-
-r.onend=function(){
+r.onend=complete;
+function complete(){
 if(!active || recognition!==r)return;
+clearTimeout(endTimer);
+clearTimeout(listenTimer);
 recognition=null;
+r.onend=r.onerror=r.onresult=null;
 
 if(!text.trim()){
 finish('Geen vraag verstaan. Start opnieuw.');
@@ -1139,6 +1170,7 @@ timer=setTimeout(wait,200);
 try{
 r.start();
 info.textContent='🟢 Avatar luistert...';
+listenTimer=setTimeout(()=>{if(active&&recognition===r)finish('Geen vraag ontvangen. Start opnieuw of typ je vraag.');},25000);
 }catch(e){
 finish('Microfoon kon niet starten.');
 }
@@ -1866,8 +1898,9 @@ refresh();load();document.querySelector('footer').textContent='Forever You · V2
  reply.after(panel);const field=panel.querySelector('select'),status=panel.querySelector('[role=status]');
  function update(){let mood=field.value;const t=(document.getElementById('memoryQuestion').value+' '+reply.textContent).toLowerCase();if(mood==='auto'){mood=/\b(verdrietig|moeilijk|jammer|verdriet)\b/.test(t)?'kind':/\b(serieus|belangrijk)\b/.test(t)?'serious':/\b(leuk|grappig|haha|geweldig|fijn|vrolijk)\b/.test(t)?'happy':'neutral';}head.dataset.emotion=mood;status.textContent='Uitdrukking: '+({neutral:'Neutraal',happy:'Vrolijk',serious:'Serieus',kind:'Meelevend'})[mood];}
  field.addEventListener('change',update);new MutationObserver(update).observe(reply,{childList:true,characterData:true,subtree:true});update();
- document.querySelector('footer').textContent='Forever You · V2.9.1 · Voice Recovery';
+ document.querySelector('footer').textContent='Forever You · V2.9.2 · Voice & Progress Fix';
 })();
 </script>
+<script>document.querySelector('footer').textContent='Forever You · V2.9.2 · Voice & Progress Fix';</script>
 </body>
 </html>
