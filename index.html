@@ -1709,7 +1709,7 @@ footer.textContent=
 const ask=document.getElementById('memoryAsk');
 const question=document.getElementById('memoryQuestion');
 const reply=document.getElementById('demoReply');
-let active=null, position=-1;
+let active=null, position=-1, topicContext=null;
 const personalityKey='fyPersonality26';
 const styleField=document.createElement('select');
 styleField.id='fyPersonality';
@@ -1732,7 +1732,7 @@ const phrases={
  cheerful:{positive:['Wat leuk!','Dat klinkt geweldig!'],thanks:['Graag gedaan!','Met plezier!'],funny:['Haha, wat grappig!','Dat is een leuke opmerking!'],serious:['Dat klinkt serieus.','Dat verdient aandacht.']},
  serious:{positive:['Fijn om te horen.','Dank voor je reactie.'],thanks:['Graag gedaan.','Geen dank.'],funny:['Dat is een grappige opmerking.','Een luchtige reactie.'],serious:['Dat is een serieus onderwerp.','Dat verdient aandacht.']}
 };
-function react(kind){const style=styleField.value||'calm';const key=style+kind;const options=phrases[style][kind];const n=counts[key]||0;counts[key]=n+1;return options[n%options.length]+(kind==='positive'?(active?' Wil je er nog iets over weten?':' Over welke herinnering wil je iets weten?'):'');}
+function react(kind){const style=styleField.value||'calm';const key=style+kind;const options=phrases[style][kind];const n=counts[key]||0;counts[key]=n+1;return options[n%options.length]+(kind==='positive'?((active||topicContext)?' Wil je er nog iets over weten?':' Over welke herinnering wil je iets weten?'):'');}
 
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const stop=new Set('ik je jij de het een was waren is in op te van naar met en wat waar hoe wie wanneer heb heeft ging deed vertel over mij me eens iets jouw jou daarna daar toen vervolgens herinnering kreeg krijg gekregen cadeau cadeautje gegeven welk welke favoriete samen oud jaar at aten gegeten voelde gedaan doen'.split(' '));
@@ -1746,7 +1746,7 @@ const rules=[
 [/\b(waar|welke plaats|welk land)\b/, /\b(in|naar|bij|op)\b/i],
 [/\b(wat deed|wat heb .* gedaan|wat ging .* doen)\b/, /\b(ging|gingen|deed|deden|gezwommen|zwemmen|gespeeld|gewandeld|bezocht)\b/i]
 ];
-function reset(){active=null;position=-1;}
+function reset(){active=null;position=-1;topicContext=null;}
 function answer(raw){
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').trim();
 if(!q)return 'Typ eerst een vraag.';
@@ -1762,7 +1762,8 @@ const topics=[
  ['Herinneringen',/\b(jeugdherinnering\w*)\b/]
 ];
 const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){return {};}};
-const topic=topics.find(([name,re])=>re.test(q));
+const follow=/^(vertel (me )?(meer|verder)( daarover)?|nog iets|heb je nog (iets|een voorbeeld)|kun je daar meer over vertellen|en verder|wat nog meer)$/.test(q);
+const topic=topics.find(([name,re])=>re.test(q)) || (follow && topicContext ? topics.find(([name])=>name===topicContext.name) : null);
 if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(q)){
  const [name,re]=topic, profile=read('fyTraining27'), training=read('fyTraining34');
  const candidates=[];
@@ -1777,8 +1778,18 @@ if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(
  for(const x of (window.fy38InterviewTexts||[]))if(x.topic===name||re.test(norm(x.question||'')))add(x.text,'Interviewantwoorden');
  // Extra stories can be retrieved as literal excerpts when they contain the topic.
  if(!candidates.length)for(const x of (training.extra||[]))if(re.test(norm(x.answer||'')))add(x.answer,'Extra verhalen');
+ const unique=candidates.filter((x,i,a)=>a.findIndex(y=>norm(y.text)===norm(x.text))===i);
+ const previous=topicContext;
  reset();
- if(candidates.length)return candidates[0].text;
+ if(unique.length){
+  const seen=follow&&previous?.name===name?previous.seen:[];
+  const next=unique.find(x=>!seen.includes(x.text));
+  topicContext={name,seen:next?[...seen,next.text]:seen};
+  if(!next)return 'Over dit onderwerp is geen extra antwoord opgeslagen.';
+  if(!follow)return next.text;
+  const prefix={calm:'Er is ook dit antwoord opgeslagen: ',cheerful:'Er is nog een verhaal! ',serious:'Een aanvullend opgeslagen antwoord: '}[styleField.value]||'';
+  return prefix+next.text;
+ }
  return 'Ik kan daar geen passend opgeslagen antwoord bij vinden.';
 }
 
@@ -2002,7 +2013,7 @@ function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fa
 function interviews(){return new Promise((resolve,reject)=>{const r=indexedDB.open('fyVideo32',1);r.onupgradeneeded=()=>r.result.createObjectStore('answers',{keyPath:'id',autoIncrement:true});r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result;try{const t=db.transaction('answers','readonly'),q=t.objectStore('answers').getAll();t.oncomplete=()=>{db.close();resolve(q.result);};t.onerror=t.onabort=()=>{db.close();reject(t.error);};}catch(e){db.close();reject(e);}};});}
 function render(){const q=g('Search').value.trim().toLocaleLowerCase('nl'),cat=g('Filter').value;const filtered=items.filter(x=>(!cat||x.cat===cat)&&[x.cat,x.title,x.text].join(' ').toLocaleLowerCase('nl').includes(q));g('Count').textContent=filtered.length+' van '+items.length+' verhalen';g('List').replaceChildren();for(const x of filtered){const card=document.createElement('div');card.className='entry';for(const [tag,value] of [['small',x.cat],['h3',x.title],['p',x.text]]){const e=document.createElement(tag);e.textContent=value;card.append(e);}g('List').append(card);}if(!filtered.length)g('List').textContent='Geen passende herinneringen gevonden.';}
 async function load(){const token=++epoch;items=[];const add=(cat,title,text)=>{if(typeof text==='string'&&text.trim())items.push({cat,title,text});};for(const x of data.filter(x=>x.type==='moments'))add('Levensmomenten','Opgeslagen verhaal',x.text);const t=read('fyTraining34',{});for(const x of (t.done||[]))add('Opdrachten',x.question||'Opdracht',x.answer);for(const x of (t.extra||[]))add('Extra verhalen','Vrij verhaal',x.answer);for(const [k,v] of Object.entries(read('fyTraining27',{})))add('Persoonlijkheid',k,v);render();try{const rows=await interviews();if(token!==epoch)return;for(const x of rows)add('Interviewantwoorden',x.question||x.topic||'Interview',(x.text||'')+(x.video?'\nTestvideo beschikbaar bij Mijn opdrachten.':''));render();}catch(e){if(token===epoch)g('Count').textContent+=' · Interviewopslag niet beschikbaar.';}}
-tile.onclick=()=>{go(section.id);load();};g('Search').oninput=render;g('Filter').onchange=render;document.querySelector('footer').textContent='Forever You · V3.8 · Geïntegreerd geheugen';
+tile.onclick=()=>{go(section.id);load();};g('Search').oninput=render;g('Filter').onchange=render;document.querySelector('footer').textContent='Forever You · V3.9 · Natuurlijkere gesprekken';
 })();
 </script>
 </body>
