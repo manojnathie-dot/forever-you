@@ -2084,7 +2084,7 @@ try{const saved=JSON.parse(localStorage.getItem(key));if(saved&&Array.isArray(sa
 const panel=document.createElement('div');panel.className='entry';panel.innerHTML='<h3>Mijn gespreksgeschiedenis</h3><p class="note">Alleen fictieve testgegevens. Gesprekken worden lokaal op dit apparaat bewaard.</p><p id="fy44Status" role="status"></p><label>Kies gesprek<select id="fy44Select"></select></label><button id="fy44Resume">Hervat gekozen gesprek</button><button class="secondary" id="fy44New">Nieuw gesprek</button><details><summary>Vragen en antwoorden teruglezen</summary><div id="fy44List"></div></details><button class="secondary" id="fy44Clear">Wis gespreksgeschiedenis</button>';screen.append(panel);
 const g=x=>document.getElementById('fy44'+x);
 function save(){try{localStorage.setItem(key,JSON.stringify(state));return true;}catch(e){return false;}}
-function render(){const sel=g('Select');sel.replaceChildren();state.sessions.forEach((a,i)=>sel.add(new Option('Gesprek '+(i+1)+' · '+a.length+' vragen',String(i))));sel.value=String(state.current);show();}
+function render(){const sel=g('Select');sel.replaceChildren();state.sessions.forEach((a,i)=>sel.add(new Option('Gesprek '+(i+1)+' · '+a.length+(a.length===1?' vraag':' vragen'),String(i))));sel.value=String(state.current);show();}
 function show(){const list=g('List');list.replaceChildren();const a=state.sessions[Number(g('Select').value)]||[];if(!a.length)list.textContent='Nog geen vragen in dit gesprek.';for(const item of a){const box=document.createElement('div');box.className='entry';for(const t of ['Vraag: '+item.q,'Antwoord: '+item.a]){const p=document.createElement('p');p.textContent=t;box.append(p);}list.append(box);}}
 function restore(){const a=state.sessions[state.current];window.fy44RestoreContext?.(a.map(x=>x.q));question.value='';if(a.length)reply.textContent=a[a.length-1].a;else reply.textContent='Stel een vraag over een fictieve herinnering.';}
 function status(t){g('Status').textContent=save()?t:'Opslaan mislukt. Geschiedenis is alleen tijdelijk beschikbaar.';}
@@ -2097,6 +2097,27 @@ g('Clear').onclick=()=>{if(confirm('Alle opgeslagen gesprekken wissen?'))clear()
 document.querySelector('#settings button')?.addEventListener('click',clear);
 new MutationObserver(()=>{if(screen.classList.contains('active')){restore();render();}}).observe(screen,{attributes:true,attributeFilter:['class']});
 render();document.querySelector('footer').textContent='Forever You · V4.4 · Conversation History';
+})();
+</script>
+<style>
+#viewAvatar .entry,#fy42Stage,#fy40Hub .entry{white-space:normal;padding:18px!important}
+#viewAvatar .entry h3,#fy42Stage h3{margin:12px 0 4px}
+#viewAvatar .entry p,#fy42Stage p{margin:8px 0}
+#fy441Preview{display:block;width:180px;max-width:85%;aspect-ratio:1;object-fit:cover;border:2px solid #d9b77d;border-radius:50%;margin:8px auto}
+#fy441Preview[hidden]{display:none!important}
+</style>
+<script>
+(function(){
+ const screen=document.getElementById('viewAvatar');
+ function refresh(){const card=screen.querySelector('.entry'),svg=card?.querySelector('svg');if(!svg)return;
+ let photo='';try{photo=localStorage.getItem('fyPortrait31')||'';}catch(e){}
+ const valid=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo);
+ let img=card.querySelector('#fy441Preview');if(!img){img=document.createElement('img');img.id='fy441Preview';img.alt='Fictieve avatarfoto';svg.after(img);}
+ img.hidden=!valid;if(valid){if(img.getAttribute('src')!==photo)img.src=photo;}else img.removeAttribute('src');
+ svg.style.setProperty('display',valid?'none':'inline-block','important');
+ }
+ const previous=window.go;window.go=function(id){const result=previous.apply(this,arguments);if(id==='viewAvatar')refresh();return result;};
+ refresh();document.querySelector('footer').textContent='Forever You · V4.4.1 · Avatar & Layout Fix';
 })();
 </script>
 </body>
