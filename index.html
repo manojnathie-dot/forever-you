@@ -2045,5 +2045,34 @@ tile.onclick=()=>{go(section.id);refresh();};g('Talk').onclick=()=>go('testConve
  document.querySelector('footer').textContent='Forever You · V4.1.1 · Avatar Fix';
 })();
 </script>
+<style>
+#fy42Stage{padding:18px!important;text-align:center}
+#fy42Stage h3{margin:12px 0 4px}
+#fy42Stage p{margin:8px 0}
+#fy42Stage #fy411Live{width:200px;max-width:85%}
+#fy42Stage[data-speaking="true"] #fy411Live{animation:fy42Pulse 1.4s ease-in-out infinite}
+@keyframes fy42Pulse{0%,100%{box-shadow:0 0 0 2px #d9b77d}50%{box-shadow:0 0 0 7px #d9b77d55,0 0 22px #d9b77d88}}
+#fy42Status{color:#d9b77d;font-weight:600}
+@media(prefers-reduced-motion:reduce){#fy42Stage #fy411Live{animation:none!important}#fy42Stage[data-speaking="true"] #fy411Live{box-shadow:0 0 0 4px #d9b77d}}
+</style>
+<script>
+(function(){
+ const screen=document.getElementById('testConversation'), photo=document.getElementById('fy411Live'),reply=document.getElementById('demoReply');
+ if(!screen||!photo||!reply)return;
+ const stage=photo.closest('.entry');if(!stage)return;stage.id='fy42Stage';
+ const title=stage.querySelector('h3');if(title)title.textContent='Mijn demo-avatar';
+ const oldLabel=[...stage.querySelectorAll('p')].find(p=>p.textContent.trim()==='Demo-avatar');if(oldLabel)oldLabel.remove();
+ const status=document.createElement('p');status.id='fy42Status';status.setAttribute('role','status');stage.append(status);
+ let lastReply=reply.textContent, answered=false;
+ function update(){const active=screen.classList.contains('active');if(!active){answered=false;lastReply=reply.textContent;stage.dataset.speaking='false';status.textContent='Wacht op een vraag';return;}
+ if(reply.textContent!==lastReply){answered=true;lastReply=reply.textContent;}
+ const speaking=!!reply.style.boxShadow;stage.dataset.speaking=String(speaking);
+ const next=speaking?'Avatar spreekt…':answered?'Klaar voor de volgende vraag':'Wacht op een vraag';if(status.textContent!==next)status.textContent=next;
+ }
+ new MutationObserver(update).observe(reply,{attributes:true,attributeFilter:['style'],childList:true,characterData:true,subtree:true});
+ new MutationObserver(update).observe(screen,{attributes:true,attributeFilter:['class']});
+ update();document.querySelector('footer').textContent='Forever You · V4.2 · Avatar Experience';
+})();
+</script>
 </body>
 </html>
