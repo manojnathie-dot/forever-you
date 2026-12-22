@@ -700,8 +700,7 @@ Stel een vraag over eerder opgeslagen
 fictieve herinneringen.
 </p>
 
-<input id="memoryQuestion"
-placeholder="Typ hier jouw vraag">
+<textarea id="memoryQuestion" rows="2" aria-label="Typ hier jouw vraag" placeholder="Typ hier jouw vraag"></textarea>
 
 <button id="memoryAsk">
 Stel mijn vraag
@@ -2179,7 +2178,7 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k))||{};}catch(e){retu
 function rows(){const t=read('fyTraining34');return [...(t.done||[]).map(x=>({source:'Opdrachten',title:x.question,text:x.answer})),...(t.extra||[]).map(x=>({source:'Extra verhalen',text:x.answer})),...Object.entries(read('fyTraining27')).map(([title,text])=>({source:'Persoonlijkheid',title,text})),...(window.fy38InterviewTexts||[]).map(x=>({...x,source:'Interviewantwoorden',title:x.topic+' '+x.question}))];}
 const ignored=new Set('vertellen weten houden houdt graag vind vindt leuk jouw jouwzelf favoriete favoriet graag eens vertellen hobby hobby’s'.split(' '));
 function rank(q,keys){keys=[...new Set(keys.filter(k=>!ignored.has(k)))];if(!keys.length)return [];return rows().map(x=>{const tokens=norm((x.title||'')+' '+(x.text||'')).match(/[a-z0-9]+/g)||[];return {...x,score:keys.filter(k=>tokens.includes(k)).length};}).filter(x=>x.score>0&&(x.text||x.video instanceof Blob)).sort((a,b)=>b.score-a.score);}
-window.fy45Search=(q,keys)=>{const a=rank(q,keys);if(!a.length)return null;if(a[1]?.score===a[0].score&&(a[1].text!==a[0].text||(!a[0].text&&a[1].id!==a[0].id)))return 'Ik heb meerdere passende verhalen. Kun je je vraag specifieker maken?';window.fy46Selected=a[0];return a[0].text||'Er is een interviewvideo over dit onderwerp opgeslagen. De inhoud is niet automatisch geanalyseerd.';};
+window.fy45Search=(q,keys)=>{const ranked=rank(q,keys);const groups=new Map();for(const r of ranked){const k=r.source==='Interviewantwoorden'&&r.question?JSON.stringify([r.source,r.topic,r.question]):null;if(k===null){groups.set(Symbol(),r);continue;}const prev=groups.get(k);if(!prev||r.score>prev.score||(r.score===prev.score&&!prev.text&&r.text))groups.set(k,r);}const a=[...groups.values()].sort((a,b)=>b.score-a.score);if(!a.length)return null;if(a[1]?.score===a[0].score&&(a[1].text!==a[0].text||(!a[0].text&&a[1].id!==a[0].id)))return 'Ik heb meerdere passende verhalen. Kun je je vraag specifieker maken?';window.fy46Selected=a[0];return a[0].text||'Er is een interviewvideo over dit onderwerp opgeslagen. De inhoud is niet automatisch geanalyseerd.';};
 function closeVideo(){const v=panel.querySelector('video');if(v){v.pause();v.removeAttribute('src');v.load();v.remove();}if(url)URL.revokeObjectURL(url);url=null;}
 function clear(){closeVideo();panel.replaceChildren();panel.hidden=true;}
 window.fy461Videos=x=>{if(x?.source!=='Interviewantwoorden')return [];const all=window.fy38InterviewTexts||[], row=all.find(r=>r.id===x.id);if(!row)return [];return all.filter(r=>r.video instanceof Blob&&(r.id===row.id||(r.topic===row.topic&&r.question===row.question))).sort((a,b)=>Number(b.id===row.id)-Number(a.id===row.id)||b.id-a.id);};
@@ -2199,8 +2198,11 @@ window.fy461Refresh=()=>{if(screen.classList.contains('active')&&shown)display(s
 new MutationObserver(()=>{if(!screen.classList.contains('active'))clear();}).observe(screen,{attributes:true,attributeFilter:['class']});
 // History controls restore or clear the source through fy461RestoreSource.
 document.addEventListener('visibilitychange',()=>{if(document.hidden)panel.querySelector('video')?.pause();});
-document.querySelector('footer').textContent='Forever You · V5.0 · Smart Video Context';
+document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & Text Fix';
 })();
+</script>
+<script>
+(function(){const q=document.getElementById('memoryQuestion');if(!q)return; q.style.boxSizing='border-box';q.style.resize='none';q.style.overflowY='hidden';function fit(){if(!q.offsetWidth)return;q.style.height='auto';q.style.height=(q.scrollHeight+2)+'px';}q.addEventListener('input',fit);const d=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');Object.defineProperty(q,'value',{configurable:true,get(){return d.get.call(this)},set(v){d.set.call(this,v);fit();}});window.addEventListener('resize',fit);new MutationObserver(fit).observe(document.getElementById('testConversation'),{attributes:true,attributeFilter:['class']});fit();})();
 </script>
 </body>
 </html>
