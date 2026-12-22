@@ -1734,7 +1734,10 @@ const phrases={
  cheerful:{positive:['Wat leuk!','Dat klinkt geweldig!'],thanks:['Graag gedaan!','Met plezier!'],funny:['Haha, wat grappig!','Dat is een leuke opmerking!'],serious:['Dat klinkt serieus.','Dat verdient aandacht.']},
  serious:{positive:['Fijn om te horen.','Dank voor je reactie.'],thanks:['Graag gedaan.','Geen dank.'],funny:['Dat is een grappige opmerking.','Een luchtige reactie.'],serious:['Dat is een serieus onderwerp.','Dat verdient aandacht.']}
 };
-function react(kind){const style=styleField.value||'calm';const key=style+kind;const options=phrases[style][kind];const n=counts[key]||0;counts[key]=n+1;return options[n%options.length]+(kind==='positive'?((active||topicContext)?' Wil je er nog iets over weten?':' Over welke herinnering wil je iets weten?'):'');}
+function react(kind){const style=styleField.value||'calm';const key=style+kind;const options=phrases[style][kind];const n=counts[key]||0;counts[key]=n+1;
+const prompts=active?[' Wil je weten wat er daarna gebeurde?',' Wil je nog iets over deze herinnering vragen?']:topicContext?[' Wil je nog een opgeslagen antwoord over dit onderwerp horen?',' Wil je meer weten over dit onderwerp?']:[' Over welke herinnering wil je iets weten?'];
+return options[n%options.length]+(['positive','funny'].includes(kind)?prompts[n%prompts.length]:'');}
+
 
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const stop=new Set('ik je jij de het een was waren is in op te van naar met en wat waar hoe wie wanneer heb heeft ging deed vertel over mij me eens iets jouw jou daarna daar dat dit die toen vervolgens herinnering kreeg krijg gekregen cadeau cadeautje gegeven welk welke favoriete samen oud jaar at aten gegeten voelde gedaan doen'.split(' '));
@@ -1753,6 +1756,11 @@ function answer(raw){
 window.fy46Selected=null;
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ').trim();
 if(!q)return 'Typ eerst een vraag.';
+const social=[[/^(?:oh |o |ja |nou )?(?:wat (?:heel )?leuk|dat is (?:heel )?leuk|dat klinkt leuk|wat mooi|dat is mooi|wat fijn|heel leuk|geweldig|fantastisch|super|tof|leuk|mooi|fijn|bijzonder|wat bijzonder)$/, 'positive'],[/^(?:heel erg bedankt|hartelijk bedankt|bedankt|dank je|dankjewel|dank je wel|thanks)$/, 'thanks'],[/^(?:ha(?:ha)+|wat grappig|grappig|dat is grappig|daar moet ik om lachen)$/, 'funny'],[/^(?:dat is serieus|wat ernstig|dat klinkt ernstig)$/, 'serious']];
+const socialMatch=social.find(([re])=>re.test(q));
+if(socialMatch){window.fy46Selected=window.fy461Last||null;return react(socialMatch[1]);}
+q=q.replace(/^(?:kun je (?:me )?vertellen|zou je (?:me )?kunnen vertellen) (?:over|iets over) /,'vertel over ').replace(/^waar (?:gebeurde|was|vond) (?:dat|het) (?:plaats)?\s*$/,'waar was dat').replace(/^wat (?:heb|heeft) (?:je|jij) (?:toen|daar) gekregen$/,'wat kreeg je daar').replace(/^wat (?:gingen|ging) (?:jullie|je|jij|we) daarna doen$/,'wat deed je daarna');
+
 if(/\b(filmpje\w*|video\w*)\b/.test(q)&&/\b(zien|bekijken|afspelen|tonen|laat|toon|open)\b/.test(q)){
  const x=window.fy461Last; if(x&&window.fy461Videos?.(x).length){window.fy46Selected=x;return 'Je kunt hieronder een opgeslagen interviewvideo bekijken.';}return 'Bij het vorige antwoord is geen beschikbare interviewvideo gevonden.';
 }
@@ -2176,7 +2184,7 @@ window.fy461Refresh=()=>{if(screen.classList.contains('active')&&shown)display(s
 new MutationObserver(()=>{if(!screen.classList.contains('active'))clear();}).observe(screen,{attributes:true,attributeFilter:['class']});
 // History controls restore or clear the source through fy461RestoreSource.
 document.addEventListener('visibilitychange',()=>{if(document.hidden)panel.querySelector('video')?.pause();});
-document.querySelector('footer').textContent='Forever You · V4.7.2 · Natural Question Recognition';
+document.querySelector('footer').textContent='Forever You · V4.8 · Natural Dialogue';
 })();
 </script>
 </body>
