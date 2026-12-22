@@ -1812,6 +1812,7 @@ if(/^(haha|hahaha|wat grappig|grappig|dat is grappig)$/.test(q))return react('fu
 if(/^(dat is serieus|wat ernstig|dat klinkt ernstig)$/.test(q))return react('serious');
 if(/^(hallo|hoi|hey|goedemorgen|goedenavond)$/.test(q))return ({calm:'Hallo. Neem gerust de tijd. Over welke herinnering wil je iets weten?',cheerful:'Hoi! Wat leuk! Welke herinnering zullen we bespreken?',serious:'Hallo. Welke opgeslagen herinnering wil je bespreken?'})[styleField.value];
 if(/^(vertel verder|vertel meer|en toen|en daarna|wat gebeurde er toen|wat gebeurde er daarna|wat gebeurde daarna|en wat toen|wat kwam daarna)$/.test(q))q='wat deed je daarna';
+if(/^(?:en )?(?:wat (?:deed|deden) (?:je|jij|jullie|we|wij) (?:daarna|vervolgens|toen)|wat gebeurde (?:er )?(?:toen|daarna|vervolgens)|hoe ging het verder|hoe ging dat verder)$/.test(q))q='wat deed je daarna';
 q=q.replace(/\b(ontving|ontvangen)\b/g,'kreeg').replace(/\b(presentje|geschenk)\b/g,'cadeau').replace(/\b(geconsumeerd|opgegeten)\b/g,'gegeten').replace(/\b(op welke plek|in welke stad|in welk land)\b/g,'waar').replace(/\b(wat heb je daar gedaan|wat heb jij daar gedaan|wat deed jij daar)\b/g,'wat deed je daar');
 const birthdayDate=/\b(wanneer|welke datum|op welke dag)\b/.test(q)&&/\b(jarig|verjaardag|geboren)\b/.test(q);
 q=q.replace(/\bjarig\b/g,'verjaardag');
@@ -2175,7 +2176,7 @@ window.fy461Refresh=()=>{if(screen.classList.contains('active')&&shown)display(s
 new MutationObserver(()=>{if(!screen.classList.contains('active'))clear();}).observe(screen,{attributes:true,attributeFilter:['class']});
 // History controls restore or clear the source through fy461RestoreSource.
 document.addEventListener('visibilitychange',()=>{if(document.hidden)panel.querySelector('video')?.pause();});
-document.querySelector('footer').textContent='Forever You · V4.7.1 · Context Fix';
+document.querySelector('footer').textContent='Forever You · V4.7.2 · Natural Question Recognition';
 })();
 </script>
 </body>
