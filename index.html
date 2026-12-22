@@ -1754,6 +1754,7 @@ const rules=[
 function reset(){active=null;position=-1;topicContext=null;}
 function answer(raw){
 window.fy46Selected=null;
+window.fy50OnlyNew=false;
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ').trim();
 if(!q)return 'Typ eerst een vraag.';
 const social=[[/^(?:oh |o |ja |nou )?(?:wat (?:heel )?leuk|dat is (?:heel )?leuk|dat klinkt leuk|wat mooi|dat is mooi|wat fijn|heel leuk|geweldig|fantastisch|super|tof|leuk|mooi|fijn|bijzonder|wat bijzonder)$/, 'positive'],[/^(?:heel erg bedankt|hartelijk bedankt|bedankt|dank je|dankjewel|dank je wel|thanks)$/, 'thanks'],[/^(?:ha(?:ha)+|wat grappig|grappig|dat is grappig|daar moet ik om lachen)$/, 'funny'],[/^(?:dat is serieus|wat ernstig|dat klinkt ernstig)$/, 'serious']];
@@ -1767,7 +1768,12 @@ if(/\b(film(?:pje)?s?|filmpjes|video(?:s)?|opname(?:s)?)\b/.test(q)&&/\b(zien|be
  const videos=window.fy461Videos?.(x)||[];
  window.fy46Selected=x||null;
  if(!videos.length)return 'Bij het vorige antwoord is geen beschikbare interviewvideo gevonden.';
- if(/\b(andere|nog een|meer)\b/.test(q)&&videos.length===1)return 'Er is maar één bijbehorende video opgeslagen. Je kunt die hieronder bekijken.';
+ if(/\b(andere|nog een|meer)\b/.test(q)){
+ const remaining=videos.filter(row=>!window.fy50Opened?.has(row.id));
+ if(!remaining.length)return 'Alle bijbehorende video’s zijn in dit gesprek al geopend. Je kunt ze hieronder opnieuw openen.';
+ window.fy50OnlyNew=true;
+ return remaining.length===1?'Er is nog één video die je niet hebt geopend. Die kun je hieronder bekijken.':`Er zijn nog ${remaining.length} video’s die je niet hebt geopend. Kies hieronder welke je wilt bekijken.`;
+ }
  return videos.length===1?'Ja, er is een bijbehorende video opgeslagen. Je kunt die hieronder bekijken.':`Ja, er zijn ${videos.length} bijbehorende video's opgeslagen. Kies hieronder welke je wilt bekijken.`;
 }
 
@@ -2178,19 +2184,22 @@ function closeVideo(){const v=panel.querySelector('video');if(v){v.pause();v.rem
 function clear(){closeVideo();panel.replaceChildren();panel.hidden=true;}
 window.fy461Videos=x=>{if(x?.source!=='Interviewantwoorden')return [];const all=window.fy38InterviewTexts||[], row=all.find(r=>r.id===x.id);if(!row)return [];return all.filter(r=>r.video instanceof Blob&&(r.id===row.id||(r.topic===row.topic&&r.question===row.question))).sort((a,b)=>Number(b.id===row.id)-Number(a.id===row.id)||b.id-a.id);};
 let shown=null;
+window.fy50Opened=new Set();
+const group=x=>{const r=(window.fy38InterviewTexts||[]).find(r=>r.id===x?.id);return x?.source==='Interviewantwoorden'&&r?JSON.stringify([r.topic,r.question]):null;};
 function display(x){clear();shown=x;if(!x)return;panel.hidden=false;const label=document.createElement('p');label.className='note';label.textContent='Bron: '+x.source;panel.append(label);
 const videos=[...new Map(window.fy461Videos(x).map(row=>[row.id,row])).values()];
 for(const [i,row] of videos.entries()){
+ if(window.fy50OnlyNew&&window.fy50Opened.has(row.id))continue;
  const b=document.createElement('button');b.type='button';const buttonLabel='▶ Bekijk bijbehorende video'+(videos.length>1?' '+(i+1):'');b.textContent=buttonLabel;b.dataset.label=buttonLabel;const note=document.createElement('p');note.className='note';note.textContent=(row.id===x.id?'Video bij dit antwoord.':'Afzonderlijke video bij dezelfde interviewvraag.')+' Fictieve testvideo; inhoud niet automatisch geanalyseerd.';panel.append(note,b);
- b.onclick=()=>{const wasOpen=b.dataset.open==='1';closeVideo();panel.querySelectorAll('button').forEach(k=>{k.dataset.open='0';k.textContent=k.dataset.label;});if(wasOpen)return;const current=(window.fy38InterviewTexts||[]).find(r=>r.id===row.id);if(!(current?.video instanceof Blob)){note.textContent='Deze video is niet meer beschikbaar.';b.disabled=true;return;}window.speechSynthesis?.cancel();const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.style.width='100%';url=URL.createObjectURL(current.video);v.src=url;v.addEventListener('error',()=>{note.textContent='Deze video kan niet worden afgespeeld op dit apparaat.';});b.after(v);b.dataset.open='1';b.textContent='Sluit herinneringsvideo';};
+ b.onclick=()=>{const wasOpen=b.dataset.open==='1';closeVideo();panel.querySelectorAll('button').forEach(k=>{k.dataset.open='0';k.textContent=k.dataset.label;});if(wasOpen)return;const current=(window.fy38InterviewTexts||[]).find(r=>r.id===row.id);if(!(current?.video instanceof Blob)){note.textContent='Deze video is niet meer beschikbaar.';b.disabled=true;return;}window.speechSynthesis?.cancel();const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.style.width='100%';url=URL.createObjectURL(current.video);v.src=url;v.addEventListener('error',()=>{note.textContent='Deze video kan niet worden afgespeeld op dit apparaat.';});b.after(v);window.fy50Opened.add(row.id);b.dataset.open='1';b.textContent='Sluit herinneringsvideo';};
 }}
-window.fy45Source=(q,a)=>{const x=q?window.fy46Selected:null;const reaction=/^(wat leuk|leuk|wat mooi|mooi|bedankt|dank je|dankjewel|haha|wat grappig|geweldig|super)[!.? ]*$/i.test(q);if(!x&&reaction){display(window.fy461Last);return;}window.fy461Last=x;display(x);};
-window.fy461RestoreSource=item=>{const x=item?.source||null;window.fy461Last=x;display(x);};
+window.fy45Source=(q,a)=>{const x=q?window.fy46Selected:null;const reaction=/^(wat leuk|leuk|wat mooi|mooi|bedankt|dank je|dankjewel|haha|wat grappig|geweldig|super)[!.? ]*$/i.test(q);if(!x&&reaction){display(window.fy461Last);return;}if(group(x)!==group(window.fy461Last))window.fy50Opened.clear();window.fy461Last=x;display(x);};
+window.fy461RestoreSource=item=>{window.fy50Opened.clear();window.fy50OnlyNew=false;const x=item?.source||null;window.fy461Last=x;display(x);};
 window.fy461Refresh=()=>{if(screen.classList.contains('active')&&shown)display(shown);};
 new MutationObserver(()=>{if(!screen.classList.contains('active'))clear();}).observe(screen,{attributes:true,attributeFilter:['class']});
 // History controls restore or clear the source through fy461RestoreSource.
 document.addEventListener('visibilitychange',()=>{if(document.hidden)panel.querySelector('video')?.pause();});
-document.querySelector('footer').textContent='Forever You · V4.9 · Smart Video Dialogue';
+document.querySelector('footer').textContent='Forever You · V5.0 · Smart Video Context';
 })();
 </script>
 </body>
