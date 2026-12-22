@@ -1761,8 +1761,14 @@ const socialMatch=social.find(([re])=>re.test(q));
 if(socialMatch){window.fy46Selected=window.fy461Last||null;return react(socialMatch[1]);}
 q=q.replace(/^(?:kun je (?:me )?vertellen|zou je (?:me )?kunnen vertellen) (?:over|iets over) /,'vertel over ').replace(/^waar (?:gebeurde|was|vond) (?:dat|het) (?:plaats)?\s*$/,'waar was dat').replace(/^wat (?:heb|heeft) (?:je|jij) (?:toen|daar) gekregen$/,'wat kreeg je daar').replace(/^wat (?:gingen|ging) (?:jullie|je|jij|we) daarna doen$/,'wat deed je daarna');
 
-if(/\b(filmpje\w*|video\w*)\b/.test(q)&&/\b(zien|bekijken|afspelen|tonen|laat|toon|open)\b/.test(q)){
- const x=window.fy461Last; if(x&&window.fy461Videos?.(x).length){window.fy46Selected=x;return 'Je kunt hieronder een opgeslagen interviewvideo bekijken.';}return 'Bij het vorige antwoord is geen beschikbare interviewvideo gevonden.';
+// V4.9: contextual video availability and viewing requests.
+if(/\b(film(?:pje)?s?|filmpjes|video(?:s)?|opname(?:s)?)\b/.test(q)&&/\b(zien|bekijken|afspelen|tonen|laat|toon|open|heb|heeft|is|zijn|bestaat|beschikbaar|andere|nog)\b/.test(q)){
+ const x=window.fy461Last;
+ const videos=window.fy461Videos?.(x)||[];
+ window.fy46Selected=x||null;
+ if(!videos.length)return 'Bij het vorige antwoord is geen beschikbare interviewvideo gevonden.';
+ if(/\b(andere|nog een|meer)\b/.test(q)&&videos.length===1)return 'Er is maar één bijbehorende video opgeslagen. Je kunt die hieronder bekijken.';
+ return videos.length===1?'Ja, er is een bijbehorende video opgeslagen. Je kunt die hieronder bekijken.':`Ja, er zijn ${videos.length} bijbehorende video's opgeslagen. Kies hieronder welke je wilt bekijken.`;
 }
 
 // V3.8: retrieve written answers only, never infer from video.
@@ -2184,7 +2190,7 @@ window.fy461Refresh=()=>{if(screen.classList.contains('active')&&shown)display(s
 new MutationObserver(()=>{if(!screen.classList.contains('active'))clear();}).observe(screen,{attributes:true,attributeFilter:['class']});
 // History controls restore or clear the source through fy461RestoreSource.
 document.addEventListener('visibilitychange',()=>{if(document.hidden)panel.querySelector('video')?.pause();});
-document.querySelector('footer').textContent='Forever You · V4.8 · Natural Dialogue';
+document.querySelector('footer').textContent='Forever You · V4.9 · Smart Video Dialogue';
 })();
 </script>
 </body>
