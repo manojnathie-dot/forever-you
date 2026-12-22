@@ -1748,21 +1748,21 @@ const rules=[
 ];
 function reset(){active=null;position=-1;topicContext=null;}
 function answer(raw){
-let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').trim();
+let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ').trim();
 if(!q)return 'Typ eerst een vraag.';
 
 // V3.8: retrieve written answers only, never infer from video.
 const topics=[
- ['Humor',/\b(humor|lach\w*|grappig)\b/],
- ['Gewoontes',/\b(gewoonte\w*|uitspraken|wat zeg je vaak)\b/],
- ['Familie',/\b(familie|gezin)\b/],
- ['Emoties',/\b(vrolijk|gelukkig|blij)\b/],
- ['Levenslessen',/\b(levensles\w*|advies|raad meegeven)\b/],
+ ['Humor',/\b(humor|lach\w*|grappig\w*|grap\w*|woordspeling\w*)\b/],
+ ['Gewoontes',/\b(gewoonte\w*|uitspraken|wat zeg je vaak|wat doe je vaak|dagelijkse routine)\b/],
+ ['Familie',/\b(familie|gezin|gezinsleven)\b/],
+ ['Emoties',/\b(vrolijk|gelukkig|blij|geluk|blijdschap)\b/],
+ ['Levenslessen',/\b(levensles\w*|advies|raad meegeven|wijze raad|levenswijsheid)\b/],
  ['Karakter',/\b(karakter|tegenslag|tegenzit)\b/],
  ['Herinneringen',/\b(jeugdherinnering\w*)\b/]
 ];
 const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){return {};}};
-const follow=/^(vertel (me )?(meer|verder)( daarover)?|nog iets|heb je nog (iets|een voorbeeld)|kun je daar meer over vertellen|en verder|wat nog meer)$/.test(q);
+const follow=/^(vertel (me )?(meer|verder)( daarover)?|nog iets|heb je nog (iets|een voorbeeld)|kun je daar meer over vertellen|en verder|wat nog meer|heb je nog meer|vertel daar eens meer over|kun je meer vertellen|nog een voorbeeld|is er nog iets|en wat nog meer)$/.test(q);
 const topic=topics.find(([name,re])=>re.test(q)) || (follow && topicContext ? topics.find(([name])=>name===topicContext.name) : null);
 if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(q)){
  const [name,re]=topic, profile=read('fyTraining27'), training=read('fyTraining34');
@@ -1798,7 +1798,7 @@ if(/^(bedankt|dank je|dankjewel|dank je wel|thanks)$/.test(q))return react('than
 if(/^(haha|hahaha|wat grappig|grappig|dat is grappig)$/.test(q))return react('funny');
 if(/^(dat is serieus|wat ernstig|dat klinkt ernstig)$/.test(q))return react('serious');
 if(/^(hallo|hoi|hey|goedemorgen|goedenavond)$/.test(q))return ({calm:'Hallo. Neem gerust de tijd. Over welke herinnering wil je iets weten?',cheerful:'Hoi! Wat leuk! Welke herinnering zullen we bespreken?',serious:'Hallo. Welke opgeslagen herinnering wil je bespreken?'})[styleField.value];
-if(/^(vertel verder|vertel meer|en toen|en daarna|wat gebeurde er toen|wat gebeurde er daarna)$/.test(q))q='wat deed je daarna';
+if(/^(vertel verder|vertel meer|en toen|en daarna|wat gebeurde er toen|wat gebeurde er daarna|wat gebeurde daarna|en wat toen|wat kwam daarna)$/.test(q))q='wat deed je daarna';
 q=q.replace(/\b(ontving|ontvangen)\b/g,'kreeg').replace(/\b(presentje|geschenk)\b/g,'cadeau').replace(/\b(geconsumeerd|opgegeten)\b/g,'gegeten').replace(/\b(op welke plek|in welke stad|in welk land)\b/g,'waar').replace(/\b(wat heb je daar gedaan|wat heb jij daar gedaan|wat deed jij daar)\b/g,'wat deed je daar');
 const memories=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
 if(!memories.includes(active))reset();
@@ -2071,7 +2071,7 @@ tile.onclick=()=>{go(section.id);refresh();};g('Talk').onclick=()=>go('testConve
  }
  new MutationObserver(update).observe(reply,{attributes:true,attributeFilter:['style'],childList:true,characterData:true,subtree:true});
  new MutationObserver(update).observe(screen,{attributes:true,attributeFilter:['class']});
- update();document.querySelector('footer').textContent='Forever You · V4.2 · Avatar Experience';
+ update();document.querySelector('footer').textContent='Forever You · V4.3 · Smart Conversation';
 })();
 </script>
 </body>
