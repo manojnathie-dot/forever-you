@@ -1768,7 +1768,7 @@ const topics=[
  ['Herinneringen',/\b(jeugdherinnering\w*)\b/]
 ];
 const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){return {};}};
-const follow=/^(vertel (me )?(meer|verder)( daarover)?|nog iets|heb je nog (iets|een voorbeeld)|kun je daar meer over vertellen|en verder|wat nog meer|heb je nog meer|vertel daar eens meer over|kun je meer vertellen|nog een voorbeeld|is er nog iets|en wat nog meer)$/.test(q);
+const follow=/^(vertel (me )?(meer|verder)( daarover)?|nog iets|heb je nog (iets|een voorbeeld)|kun je daar meer over vertellen|en verder|wat nog meer|heb je nog meer|vertel daar eens meer over|kun je meer vertellen|kun je daar iets meer over vertellen|vertel me daar meer over|wat bedoel je daarmee|heb je nog een verhaal|nog een voorbeeld|is er nog iets|en wat nog meer)$/.test(q);
 const topic=topics.find(([name,re])=>re.test(q)) || (follow && topicContext ? topics.find(([name])=>name===topicContext.name) : null);
 if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(q)){
  const [name,re]=topic, profile=read('fyTraining27'), training=read('fyTraining34');
@@ -1814,7 +1814,7 @@ if(/^(hallo|hoi|hey|goedemorgen|goedenavond)$/.test(q))return ({calm:'Hallo. Nee
 if(/^(vertel verder|vertel meer|en toen|en daarna|wat gebeurde er toen|wat gebeurde er daarna|wat gebeurde daarna|en wat toen|wat kwam daarna)$/.test(q))q='wat deed je daarna';
 q=q.replace(/\b(ontving|ontvangen)\b/g,'kreeg').replace(/\b(presentje|geschenk)\b/g,'cadeau').replace(/\b(geconsumeerd|opgegeten)\b/g,'gegeten').replace(/\b(op welke plek|in welke stad|in welk land)\b/g,'waar').replace(/\b(wat heb je daar gedaan|wat heb jij daar gedaan|wat deed jij daar)\b/g,'wat deed je daar');
 const memories=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
-if(!memories.includes(active))reset();
+if(active&&!memories.includes(active))reset();
 const keys=[...new Set(words(q))];
 const ranked=memories.map(m=>({m,score:keys.filter(k=>words(m.text).includes(k)).length})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
 // V4.5: search additional written sources when no life moment matches.
@@ -2161,17 +2161,18 @@ function clear(){closeVideo();panel.replaceChildren();panel.hidden=true;}
 window.fy461Videos=x=>{if(x?.source!=='Interviewantwoorden')return [];const all=window.fy38InterviewTexts||[], row=all.find(r=>r.id===x.id);if(!row)return [];return all.filter(r=>r.video instanceof Blob&&(r.id===row.id||(r.topic===row.topic&&r.question===row.question))).sort((a,b)=>Number(b.id===row.id)-Number(a.id===row.id)||b.id-a.id);};
 let shown=null;
 function display(x){clear();shown=x;if(!x)return;panel.hidden=false;const label=document.createElement('p');label.className='note';label.textContent='Bron: '+x.source;panel.append(label);
-for(const row of window.fy461Videos(x)){
- const b=document.createElement('button');b.type='button';b.textContent='▶ Bekijk bijbehorende video';const note=document.createElement('p');note.className='note';note.textContent=(row.id===x.id?'Video bij dit antwoord.':'Afzonderlijke video bij dezelfde interviewvraag.')+' Fictieve testvideo; inhoud niet automatisch geanalyseerd.';panel.append(note,b);
- b.onclick=()=>{const wasOpen=b.dataset.open==='1';closeVideo();panel.querySelectorAll('button').forEach(k=>{k.dataset.open='0';k.textContent='▶ Bekijk bijbehorende video';});if(wasOpen)return;const current=(window.fy38InterviewTexts||[]).find(r=>r.id===row.id);if(!(current?.video instanceof Blob)){note.textContent='Deze video is niet meer beschikbaar.';b.disabled=true;return;}window.speechSynthesis?.cancel();const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.style.width='100%';url=URL.createObjectURL(current.video);v.src=url;v.addEventListener('error',()=>{note.textContent='Deze video kan niet worden afgespeeld op dit apparaat.';});b.after(v);b.dataset.open='1';b.textContent='Sluit herinneringsvideo';};
+const videos=[...new Map(window.fy461Videos(x).map(row=>[row.id,row])).values()];
+for(const [i,row] of videos.entries()){
+ const b=document.createElement('button');b.type='button';const buttonLabel='▶ Bekijk bijbehorende video'+(videos.length>1?' '+(i+1):'');b.textContent=buttonLabel;b.dataset.label=buttonLabel;const note=document.createElement('p');note.className='note';note.textContent=(row.id===x.id?'Video bij dit antwoord.':'Afzonderlijke video bij dezelfde interviewvraag.')+' Fictieve testvideo; inhoud niet automatisch geanalyseerd.';panel.append(note,b);
+ b.onclick=()=>{const wasOpen=b.dataset.open==='1';closeVideo();panel.querySelectorAll('button').forEach(k=>{k.dataset.open='0';k.textContent=k.dataset.label;});if(wasOpen)return;const current=(window.fy38InterviewTexts||[]).find(r=>r.id===row.id);if(!(current?.video instanceof Blob)){note.textContent='Deze video is niet meer beschikbaar.';b.disabled=true;return;}window.speechSynthesis?.cancel();const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.style.width='100%';url=URL.createObjectURL(current.video);v.src=url;v.addEventListener('error',()=>{note.textContent='Deze video kan niet worden afgespeeld op dit apparaat.';});b.after(v);b.dataset.open='1';b.textContent='Sluit herinneringsvideo';};
 }}
-window.fy45Source=(q,a)=>{const x=q?window.fy46Selected:null;window.fy461Last=x;display(x);};
+window.fy45Source=(q,a)=>{const x=q?window.fy46Selected:null;const reaction=/^(wat leuk|leuk|wat mooi|mooi|bedankt|dank je|dankjewel|haha|wat grappig|geweldig|super)[!.? ]*$/i.test(q);if(!x&&reaction){display(window.fy461Last);return;}window.fy461Last=x;display(x);};
 window.fy461RestoreSource=item=>{const x=item?.source||null;window.fy461Last=x;display(x);};
 window.fy461Refresh=()=>{if(screen.classList.contains('active')&&shown)display(shown);};
 new MutationObserver(()=>{if(!screen.classList.contains('active'))clear();}).observe(screen,{attributes:true,attributeFilter:['class']});
 // History controls restore or clear the source through fy461RestoreSource.
 document.addEventListener('visibilitychange',()=>{if(document.hidden)panel.querySelector('video')?.pause();});
-document.querySelector('footer').textContent='Forever You · V4.6.1 · Video & Conversation Fix';
+document.querySelector('footer').textContent='Forever You · V4.7 · Smart Conversation';
 })();
 </script>
 </body>
