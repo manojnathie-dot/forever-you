@@ -1818,7 +1818,9 @@ if(next){const i=lines.findIndex((s,i)=>i>position&&/\b(daarna|vervolgens)\b/i.t
 if(rule){const i=lines.findIndex(s=>rule[1].test(s));if(i<0)return 'Die informatie staat niet duidelijk in de herinnering.';position=i;return lines[i];}
 position=-1;return active.text;
 }
-ask.onclick=()=>{reply.textContent=answer(question.value);};
+ask.onclick=()=>{const q=question.value.trim();reply.textContent=answer(question.value);if(q)window.fy44Record?.(q,reply.textContent);};
+window.fy44ResetContext=reset;
+window.fy44RestoreContext=questions=>{reset();for(const q of questions)answer(q);};
 question.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ask.click();}});
 const oldGo=window.go;
 window.go=function(){reset();return oldGo.apply(this,arguments);};
@@ -2072,6 +2074,29 @@ tile.onclick=()=>{go(section.id);refresh();};g('Talk').onclick=()=>go('testConve
  new MutationObserver(update).observe(reply,{attributes:true,attributeFilter:['style'],childList:true,characterData:true,subtree:true});
  new MutationObserver(update).observe(screen,{attributes:true,attributeFilter:['class']});
  update();document.querySelector('footer').textContent='Forever You · V4.3 · Smart Conversation';
+})();
+</script>
+<script>
+(function(){
+const key='fyConversation44', screen=document.getElementById('testConversation'), reply=document.getElementById('demoReply'), question=document.getElementById('memoryQuestion');
+let state={current:0,sessions:[[]]};
+try{const saved=JSON.parse(localStorage.getItem(key));if(saved&&Array.isArray(saved.sessions)&&saved.sessions.length&&saved.sessions.every(a=>Array.isArray(a))&&Number.isInteger(saved.current)&&saved.sessions[saved.current])state=saved;}catch(e){}
+const panel=document.createElement('div');panel.className='entry';panel.innerHTML='<h3>Mijn gespreksgeschiedenis</h3><p class="note">Alleen fictieve testgegevens. Gesprekken worden lokaal op dit apparaat bewaard.</p><p id="fy44Status" role="status"></p><label>Kies gesprek<select id="fy44Select"></select></label><button id="fy44Resume">Hervat gekozen gesprek</button><button class="secondary" id="fy44New">Nieuw gesprek</button><details><summary>Vragen en antwoorden teruglezen</summary><div id="fy44List"></div></details><button class="secondary" id="fy44Clear">Wis gespreksgeschiedenis</button>';screen.append(panel);
+const g=x=>document.getElementById('fy44'+x);
+function save(){try{localStorage.setItem(key,JSON.stringify(state));return true;}catch(e){return false;}}
+function render(){const sel=g('Select');sel.replaceChildren();state.sessions.forEach((a,i)=>sel.add(new Option('Gesprek '+(i+1)+' · '+a.length+' vragen',String(i))));sel.value=String(state.current);show();}
+function show(){const list=g('List');list.replaceChildren();const a=state.sessions[Number(g('Select').value)]||[];if(!a.length)list.textContent='Nog geen vragen in dit gesprek.';for(const item of a){const box=document.createElement('div');box.className='entry';for(const t of ['Vraag: '+item.q,'Antwoord: '+item.a]){const p=document.createElement('p');p.textContent=t;box.append(p);}list.append(box);}}
+function restore(){const a=state.sessions[state.current];window.fy44RestoreContext?.(a.map(x=>x.q));question.value='';if(a.length)reply.textContent=a[a.length-1].a;else reply.textContent='Stel een vraag over een fictieve herinnering.';}
+function status(t){g('Status').textContent=save()?t:'Opslaan mislukt. Geschiedenis is alleen tijdelijk beschikbaar.';}
+window.fy44Record=(q,a)=>{state.sessions[state.current].push({q,a});render();status('Gesprek lokaal opgeslagen.');};
+g('Select').onchange=show;
+g('Resume').onclick=()=>{state.current=Number(g('Select').value);restore();render();status('Gesprek hervat.');};
+g('New').onclick=()=>{if(state.sessions[state.current].length){state.sessions.push([]);state.current=state.sessions.length-1;}restore();render();status('Nieuw gesprek gestart.');};
+function clear(){state={current:0,sessions:[[]]};restore();render();status('Gespreksgeschiedenis gewist.');}
+g('Clear').onclick=()=>{if(confirm('Alle opgeslagen gesprekken wissen?'))clear();};
+document.querySelector('#settings button')?.addEventListener('click',clear);
+new MutationObserver(()=>{if(screen.classList.contains('active')){restore();render();}}).observe(screen,{attributes:true,attributeFilter:['class']});
+render();document.querySelector('footer').textContent='Forever You · V4.4 · Conversation History';
 })();
 </script>
 </body>
