@@ -1751,19 +1751,35 @@ function answer(raw){
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').trim();
 if(!q)return 'Typ eerst een vraag.';
 
-// V3.0: use only explicitly saved fictional profile answers.
-const profileRules=[
- ['Humor',/\b(humor|waar.*lach\w*|wat.*grappig|wat.*lachen)\b/],
- ['Emoties',/\b(wat.*gelukkig|waar.*blij van|wat.*blij)\b/],
+// V3.8: retrieve written answers only, never infer from video.
+const topics=[
+ ['Humor',/\b(humor|lach\w*|grappig)\b/],
+ ['Gewoontes',/\b(gewoonte\w*|uitspraken|wat zeg je vaak)\b/],
+ ['Familie',/\b(familie|gezin)\b/],
+ ['Emoties',/\b(vrolijk|gelukkig|blij)\b/],
  ['Levenslessen',/\b(levensles\w*|advies|raad meegeven)\b/],
- ['Karakter',/\b(karakter|hoe.*reageer.*(tegenzit|tegenslag)|hoe.*omgaan.*tegenslag)\b/],
- ['Gewoontes',/\b(gewoonte\w*|uitspraken|wat zeg je vaak)\b/]
+ ['Karakter',/\b(karakter|tegenslag|tegenzit)\b/],
+ ['Herinneringen',/\b(jeugdherinnering\w*)\b/]
 ];
-const match=profileRules.find(([,pattern])=>pattern.test(q));
-if(match){
- let profile={};try{profile=JSON.parse(localStorage.getItem('fyTraining27')||'{}')||{};}catch(e){}
- const value=profile[match[0]];
- return typeof value==='string'&&value.trim()?value.trim():'Voor dit onderwerp is nog geen persoonlijkheidsantwoord opgeslagen.';
+const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){return {};}};
+const topic=topics.find(([name,re])=>re.test(q));
+if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(q)){
+ const [name,re]=topic, profile=read('fyTraining27'), training=read('fyTraining34');
+ const candidates=[];
+ const add=(text,source)=>{if(typeof text==='string'&&text.trim())candidates.push({text:text.trim(),source});};
+ // Prefer a saved answer to a matching question over an unrelated story.
+ for(const x of data.filter(x=>x.type==='moments')){
+  const parts=String(x.text||'').split(/\n/);const first=parts[0];
+  if(parts.length>1&&re.test(norm(first)))add(parts.slice(1).join('\n'),'Levensmomenten');
+ }
+ for(const x of (training.done||[]))if(re.test(norm(x.question||'')))add(x.answer,'Opdrachten');
+ add(profile[name],'Persoonlijkheid');
+ for(const x of (window.fy38InterviewTexts||[]))if(x.topic===name||re.test(norm(x.question||'')))add(x.text,'Interviewantwoorden');
+ // Extra stories can be retrieved as literal excerpts when they contain the topic.
+ if(!candidates.length)for(const x of (training.extra||[]))if(re.test(norm(x.answer||'')))add(x.answer,'Extra verhalen');
+ reset();
+ if(candidates.length)return candidates[0].text;
+ return 'Ik kan daar geen passend opgeslagen antwoord bij vinden.';
 }
 
 if(/^(wat leuk|leuk|heel leuk|wat mooi|mooi|geweldig|fantastisch|bijzonder|wat bijzonder|super|tof|wat fijn|fijn)$/.test(q))return react('positive');
@@ -1914,7 +1930,7 @@ const who=get('Who'),topic=get('Topic'),status=get('Status'),list=get('List');le
 topics.forEach(([name],i)=>topic.add(new Option(name,String(i))));function update(){get('Face').textContent=['👩','👨','👦','👧','👵','👴'][who.selectedIndex];get('Question').textContent=topics[Number(topic.value)][1];}who.onchange=topic.onchange=update;update();
 function release(){list.querySelectorAll('video').forEach(v=>{v.pause();v.removeAttribute('src');v.load();});urls.forEach(URL.revokeObjectURL);urls=[];}
 function transaction(mode,action){return new Promise((resolve,reject)=>{if(!db)return reject(Error('database'));const tx=db.transaction('answers',mode);let req=action(tx.objectStore('answers'));tx.oncomplete=()=>resolve(req.result);tx.onerror=tx.onabort=()=>reject(tx.error);});}
-async function render(){const token=++epoch;try{const rows=await transaction('readonly',s=>s.getAll());if(token!==epoch)return;release();list.replaceChildren();if(!rows.length)list.textContent='Nog geen interviewantwoorden.';for(const row of rows.reverse()){const box=document.createElement('div');box.className='entry';const title=document.createElement('p');title.textContent=row.who+' · '+row.topic+' — '+row.question;const text=document.createElement('p');text.textContent=row.text||'';let v=null;if(row.video instanceof Blob){v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.style.width='100%';const url=URL.createObjectURL(row.video);urls.push(url);v.src=url;}const del=document.createElement('button');del.className='secondary';del.textContent='Verwijder antwoord';del.onclick=async()=>{try{await transaction('readwrite',s=>s.delete(row.id));await render();}catch(e){status.textContent='Verwijderen mislukt.';}};box.append(title,text);if(v)box.append(v);box.append(del);list.append(box);}}catch(e){status.textContent='Lokale video-opslag niet beschikbaar.';}}
+async function render(){const token=++epoch;try{const rows=await transaction('readonly',s=>s.getAll());if(token!==epoch)return;window.fy38InterviewTexts=rows.map(({topic,question,text})=>({topic,question,text}));release();list.replaceChildren();if(!rows.length)list.textContent='Nog geen interviewantwoorden.';for(const row of rows.reverse()){const box=document.createElement('div');box.className='entry';const title=document.createElement('p');title.textContent=row.who+' · '+row.topic+' — '+row.question;const text=document.createElement('p');text.textContent=row.text||'';let v=null;if(row.video instanceof Blob){v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.style.width='100%';const url=URL.createObjectURL(row.video);urls.push(url);v.src=url;}const del=document.createElement('button');del.className='secondary';del.textContent='Verwijder antwoord';del.onclick=async()=>{try{await transaction('readwrite',s=>s.delete(row.id));await render();}catch(e){status.textContent='Verwijderen mislukt.';}};box.append(title,text);if(v)box.append(v);box.append(del);list.append(box);}}catch(e){status.textContent='Lokale video-opslag niet beschikbaar.';}}
 get('Save').disabled=true;try{const req=indexedDB.open('fyVideo32',1);req.onupgradeneeded=()=>req.result.createObjectStore('answers',{keyPath:'id',autoIncrement:true});req.onsuccess=()=>{db=req.result;get('Save').disabled=false;render();};req.onerror=()=>status.textContent='Lokale video-opslag niet beschikbaar.';}catch(e){status.textContent='Lokale video-opslag niet beschikbaar.';}
 get('Save').onclick=async()=>{const f=get('File').files[0];const answer=get('Text').value.trim();if(!f&&!answer){status.textContent='Vul een fictief antwoord in of kies een testvideo.';return;}if(f&&(!['video/mp4','video/quicktime','video/webm'].includes(f.type)||f.size>20*1024*1024)){status.textContent='Kies een ondersteunde testvideo van maximaal 20 MB.';return;}get('Save').disabled=true;try{const rows=await transaction('readonly',s=>s.getAll());if(rows.length>=10)throw Error('limit');await transaction('readwrite',s=>s.add({who:who.value,topic:topics[Number(topic.value)][0],question:get('Question').textContent,text:answer,video:f||null}));get('File').value='';get('Text').value='';status.textContent='Antwoord lokaal opgeslagen.';await render();}catch(e){status.textContent='Opslaan mislukt. Maximaal 10 interviewantwoorden; controleer beschikbare opslag.';}finally{get('Save').disabled=false;}};
 document.querySelector('#settings button')?.addEventListener('click',async()=>{try{await transaction('readwrite',s=>s.clear());await render();}catch(e){status.textContent='Video’s wissen mislukt.';}});document.addEventListener('visibilitychange',()=>{if(document.hidden)list.querySelectorAll('video').forEach(v=>v.pause());});
@@ -1986,7 +2002,7 @@ function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fa
 function interviews(){return new Promise((resolve,reject)=>{const r=indexedDB.open('fyVideo32',1);r.onupgradeneeded=()=>r.result.createObjectStore('answers',{keyPath:'id',autoIncrement:true});r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result;try{const t=db.transaction('answers','readonly'),q=t.objectStore('answers').getAll();t.oncomplete=()=>{db.close();resolve(q.result);};t.onerror=t.onabort=()=>{db.close();reject(t.error);};}catch(e){db.close();reject(e);}};});}
 function render(){const q=g('Search').value.trim().toLocaleLowerCase('nl'),cat=g('Filter').value;const filtered=items.filter(x=>(!cat||x.cat===cat)&&[x.cat,x.title,x.text].join(' ').toLocaleLowerCase('nl').includes(q));g('Count').textContent=filtered.length+' van '+items.length+' verhalen';g('List').replaceChildren();for(const x of filtered){const card=document.createElement('div');card.className='entry';for(const [tag,value] of [['small',x.cat],['h3',x.title],['p',x.text]]){const e=document.createElement(tag);e.textContent=value;card.append(e);}g('List').append(card);}if(!filtered.length)g('List').textContent='Geen passende herinneringen gevonden.';}
 async function load(){const token=++epoch;items=[];const add=(cat,title,text)=>{if(typeof text==='string'&&text.trim())items.push({cat,title,text});};for(const x of data.filter(x=>x.type==='moments'))add('Levensmomenten','Opgeslagen verhaal',x.text);const t=read('fyTraining34',{});for(const x of (t.done||[]))add('Opdrachten',x.question||'Opdracht',x.answer);for(const x of (t.extra||[]))add('Extra verhalen','Vrij verhaal',x.answer);for(const [k,v] of Object.entries(read('fyTraining27',{})))add('Persoonlijkheid',k,v);render();try{const rows=await interviews();if(token!==epoch)return;for(const x of rows)add('Interviewantwoorden',x.question||x.topic||'Interview',(x.text||'')+(x.video?'\nTestvideo beschikbaar bij Mijn opdrachten.':''));render();}catch(e){if(token===epoch)g('Count').textContent+=' · Interviewopslag niet beschikbaar.';}}
-tile.onclick=()=>{go(section.id);load();};g('Search').oninput=render;g('Filter').onchange=render;document.querySelector('footer').textContent='Forever You · V3.7 · Herinneringenbibliotheek';
+tile.onclick=()=>{go(section.id);load();};g('Search').oninput=render;g('Filter').onchange=render;document.querySelector('footer').textContent='Forever You · V3.8 · Geïntegreerd geheugen';
 })();
 </script>
 </body>
