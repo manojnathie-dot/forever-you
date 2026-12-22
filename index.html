@@ -1790,7 +1790,7 @@ if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(
   const prefix={calm:'Er is ook dit antwoord opgeslagen: ',cheerful:'Er is nog een verhaal! ',serious:'Een aanvullend opgeslagen antwoord: '}[styleField.value]||'';
   return prefix+next.text;
  }
- return 'Ik kan daar geen passend opgeslagen antwoord bij vinden.';
+ return window.fy45Search?.(q,words(q)) || 'Ik kan daar geen passend opgeslagen antwoord bij vinden.';
 }
 
 if(/^(wat leuk|leuk|heel leuk|wat mooi|mooi|geweldig|fantastisch|bijzonder|wat bijzonder|super|tof|wat fijn|fijn)$/.test(q))return react('positive');
@@ -1804,6 +1804,11 @@ const memories=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
 if(!memories.includes(active))reset();
 const keys=[...new Set(words(q))];
 const ranked=memories.map(m=>({m,score:keys.filter(k=>words(m.text).includes(k)).length})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+// V4.5: search additional written sources when no life moment matches.
+if(!ranked.length && keys.length){
+ const extra=window.fy45Search?.(q,keys);
+ if(extra){reset();return extra;}
+}
 const rule=rules.find(([p])=>p.test(q));
 const next=/\b(daarna|vervolgens)\b/.test(q);
 if(ranked.length){
@@ -1818,7 +1823,7 @@ if(next){const i=lines.findIndex((s,i)=>i>position&&/\b(daarna|vervolgens)\b/i.t
 if(rule){const i=lines.findIndex(s=>rule[1].test(s));if(i<0)return 'Die informatie staat niet duidelijk in de herinnering.';position=i;return lines[i];}
 position=-1;return active.text;
 }
-ask.onclick=()=>{const q=question.value.trim();reply.textContent=answer(question.value);if(q)window.fy44Record?.(q,reply.textContent);};
+ask.onclick=()=>{const q=question.value.trim();reply.textContent=answer(question.value);window.fy45Source?.(q,reply.textContent);if(q)window.fy44Record?.(q,reply.textContent);};
 window.fy44ResetContext=reset;
 window.fy44RestoreContext=questions=>{reset();for(const q of questions)answer(q);};
 question.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ask.click();}});
@@ -1943,7 +1948,7 @@ const who=get('Who'),topic=get('Topic'),status=get('Status'),list=get('List');le
 topics.forEach(([name],i)=>topic.add(new Option(name,String(i))));function update(){get('Face').textContent=['👩','👨','👦','👧','👵','👴'][who.selectedIndex];get('Question').textContent=topics[Number(topic.value)][1];}who.onchange=topic.onchange=update;update();
 function release(){list.querySelectorAll('video').forEach(v=>{v.pause();v.removeAttribute('src');v.load();});urls.forEach(URL.revokeObjectURL);urls=[];}
 function transaction(mode,action){return new Promise((resolve,reject)=>{if(!db)return reject(Error('database'));const tx=db.transaction('answers',mode);let req=action(tx.objectStore('answers'));tx.oncomplete=()=>resolve(req.result);tx.onerror=tx.onabort=()=>reject(tx.error);});}
-async function render(){const token=++epoch;try{const rows=await transaction('readonly',s=>s.getAll());if(token!==epoch)return;window.fy38InterviewTexts=rows.map(({topic,question,text})=>({topic,question,text}));release();list.replaceChildren();if(!rows.length)list.textContent='Nog geen interviewantwoorden.';for(const row of rows.reverse()){const box=document.createElement('div');box.className='entry';const title=document.createElement('p');title.textContent=row.who+' · '+row.topic+' — '+row.question;const text=document.createElement('p');text.textContent=row.text||'';let v=null;if(row.video instanceof Blob){v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.style.width='100%';const url=URL.createObjectURL(row.video);urls.push(url);v.src=url;}const del=document.createElement('button');del.className='secondary';del.textContent='Verwijder antwoord';del.onclick=async()=>{try{await transaction('readwrite',s=>s.delete(row.id));await render();}catch(e){status.textContent='Verwijderen mislukt.';}};box.append(title,text);if(v)box.append(v);box.append(del);list.append(box);}}catch(e){status.textContent='Lokale video-opslag niet beschikbaar.';}}
+async function render(){const token=++epoch;try{const rows=await transaction('readonly',s=>s.getAll());if(token!==epoch)return;window.fy38InterviewTexts=rows.map(({topic,question,text,video,id})=>({topic,question,text,video,id}));release();list.replaceChildren();if(!rows.length)list.textContent='Nog geen interviewantwoorden.';for(const row of rows.reverse()){const box=document.createElement('div');box.className='entry';const title=document.createElement('p');title.textContent=row.who+' · '+row.topic+' — '+row.question;const text=document.createElement('p');text.textContent=row.text||'';let v=null;if(row.video instanceof Blob){v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.style.width='100%';const url=URL.createObjectURL(row.video);urls.push(url);v.src=url;}const del=document.createElement('button');del.className='secondary';del.textContent='Verwijder antwoord';del.onclick=async()=>{try{await transaction('readwrite',s=>s.delete(row.id));await render();}catch(e){status.textContent='Verwijderen mislukt.';}};box.append(title,text);if(v)box.append(v);box.append(del);list.append(box);}}catch(e){status.textContent='Lokale video-opslag niet beschikbaar.';}}
 get('Save').disabled=true;try{const req=indexedDB.open('fyVideo32',1);req.onupgradeneeded=()=>req.result.createObjectStore('answers',{keyPath:'id',autoIncrement:true});req.onsuccess=()=>{db=req.result;get('Save').disabled=false;render();};req.onerror=()=>status.textContent='Lokale video-opslag niet beschikbaar.';}catch(e){status.textContent='Lokale video-opslag niet beschikbaar.';}
 get('Save').onclick=async()=>{const f=get('File').files[0];const answer=get('Text').value.trim();if(!f&&!answer){status.textContent='Vul een fictief antwoord in of kies een testvideo.';return;}if(f&&(!['video/mp4','video/quicktime','video/webm'].includes(f.type)||f.size>20*1024*1024)){status.textContent='Kies een ondersteunde testvideo van maximaal 20 MB.';return;}get('Save').disabled=true;try{const rows=await transaction('readonly',s=>s.getAll());if(rows.length>=10)throw Error('limit');await transaction('readwrite',s=>s.add({who:who.value,topic:topics[Number(topic.value)][0],question:get('Question').textContent,text:answer,video:f||null}));get('File').value='';get('Text').value='';status.textContent='Antwoord lokaal opgeslagen.';await render();}catch(e){status.textContent='Opslaan mislukt. Maximaal 10 interviewantwoorden; controleer beschikbare opslag.';}finally{get('Save').disabled=false;}};
 document.querySelector('#settings button')?.addEventListener('click',async()=>{try{await transaction('readwrite',s=>s.clear());await render();}catch(e){status.textContent='Video’s wissen mislukt.';}});document.addEventListener('visibilitychange',()=>{if(document.hidden)list.querySelectorAll('video').forEach(v=>v.pause());});
@@ -2118,6 +2123,25 @@ render();document.querySelector('footer').textContent='Forever You · V4.4 · Co
  }
  const previous=window.go;window.go=function(id){const result=previous.apply(this,arguments);if(id==='viewAvatar')refresh();return result;};
  refresh();document.querySelector('footer').textContent='Forever You · V4.4.1 · Avatar & Layout Fix';
+})();
+</script>
+<script>
+(function(){
+const screen=document.getElementById('testConversation'),reply=document.getElementById('demoReply');
+const panel=document.createElement('div');panel.className='entry';panel.hidden=true;panel.id='fy45Source';reply.after(panel);
+let url=null;
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))||{};}catch(e){return {};}};
+function rows(){const t=read('fyTraining34');return [...(t.done||[]).map(x=>({source:'Opdrachten',title:x.question,text:x.answer})),...(t.extra||[]).map(x=>({source:'Extra verhalen',text:x.answer})),...Object.entries(read('fyTraining27')).map(([title,text])=>({source:'Persoonlijkheid',title,text})),...(window.fy38InterviewTexts||[]).map(x=>({...x,source:'Interviewantwoorden',title:x.topic+' '+x.question}))];}
+const ignored=new Set('vertellen weten houden houdt graag vind vindt leuk jouw jouwzelf favoriete favoriet graag eens vertellen hobby hobby’s'.split(' '));
+function rank(q,keys){keys=[...new Set(keys.filter(k=>!ignored.has(k)))];if(!keys.length)return [];return rows().map(x=>{const tokens=norm((x.title||'')+' '+(x.text||'')).match(/[a-z0-9]+/g)||[];return {...x,score:keys.filter(k=>tokens.includes(k)).length};}).filter(x=>x.score>0&&(x.text||x.video instanceof Blob)).sort((a,b)=>b.score-a.score);}
+window.fy45Search=(q,keys)=>{const a=rank(q,keys);if(!a.length)return null;if(a[1]?.score===a[0].score&&a[1].text!==a[0].text)return 'Ik heb meerdere passende verhalen. Kun je je vraag specifieker maken?';return a[0].text||'Er is een interviewvideo over dit onderwerp opgeslagen. De inhoud is niet automatisch geanalyseerd.';};
+function clear(){panel.querySelector('video')?.pause();if(url)URL.revokeObjectURL(url);url=null;panel.replaceChildren();panel.hidden=true;}
+window.fy45Source=(q,a)=>{clear();if(!q)return;let matches=rows().filter(x=>x.text&&norm(a).endsWith(norm(x.text)));if(a==='Er is een interviewvideo over dit onderwerp opgeslagen. De inhoud is niet automatisch geanalyseerd.')matches=rank(q,norm(q).match(/[a-z0-9]+/g)?.filter(x=>x.length>3)||[]).filter(x=>x.video instanceof Blob);if(!matches.length)return;const x=matches[0];panel.hidden=false;const label=document.createElement('p');label.className='note';label.textContent='Bron: '+x.source;panel.append(label);const video=matches.find(x=>x.video instanceof Blob);if(video){const b=document.createElement('button');b.className='secondary';b.textContent='Bekijk bijbehorende testvideo';b.onclick=()=>{if(url)return;const v=document.createElement('video');v.controls=true;v.playsInline=true;v.style.width='100%';url=URL.createObjectURL(video.video);v.src=url;panel.append(v);};panel.append(b);}};
+new MutationObserver(()=>{if(!screen.classList.contains('active'))clear();}).observe(screen,{attributes:true,attributeFilter:['class']});
+for(const id of ['fy44Resume','fy44New','fy44Clear'])document.getElementById(id)?.addEventListener('click',clear);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)panel.querySelector('video')?.pause();});
+document.querySelector('footer').textContent='Forever You · V4.5 · Smart Memory Integration';
 })();
 </script>
 </body>
