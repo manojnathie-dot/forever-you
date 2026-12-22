@@ -1767,17 +1767,23 @@ const topic=topics.find(([name,re])=>re.test(q)) || (follow && topicContext ? to
 if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(q)){
  const [name,re]=topic, profile=read('fyTraining27'), training=read('fyTraining34');
  const candidates=[];
- const add=(text,source)=>{if(typeof text==='string'&&text.trim())candidates.push({text:text.trim(),source});};
+ const add=(text,source,title='')=>{if(typeof text==='string'&&text.trim())candidates.push({text:text.trim(),source,title});};
  // Prefer a saved answer to a matching question over an unrelated story.
  for(const x of data.filter(x=>x.type==='moments')){
   const parts=String(x.text||'').split(/\n/);const first=parts[0];
   if(parts.length>1&&re.test(norm(first)))add(parts.slice(1).join('\n'),'Levensmomenten');
  }
- for(const x of (training.done||[]))if(re.test(norm(x.question||'')))add(x.answer,'Opdrachten');
- add(profile[name],'Persoonlijkheid');
- for(const x of (window.fy38InterviewTexts||[]))if(x.topic===name||re.test(norm(x.question||'')))add(x.text,'Interviewantwoorden');
+ for(const x of (training.done||[]))if(re.test(norm(x.question||'')))add(x.answer,'Opdrachten',x.question);
+ add(profile[name],'Persoonlijkheid',name);
+ for(const x of (window.fy38InterviewTexts||[]))if(x.topic===name||re.test(norm(x.question||'')))add(x.text,'Interviewantwoorden',x.question);
  // Extra stories can be retrieved as literal excerpts when they contain the topic.
  if(!candidates.length)for(const x of (training.extra||[]))if(re.test(norm(x.answer||'')))add(x.answer,'Extra verhalen');
+ if(!follow){
+ const generic=new Set(['altijd','moet','vind','vindt','grappig','grappige','lachen','lach','humor','hou','houd','houden']);
+ const specific=words(q).filter(w=>!generic.has(w));
+ const score=x=> (norm(x.title||'').replace(/[!?.,]+$/g,'').trim()===q?100:0)+specific.filter(w=>words((x.title||'')+' '+x.text).includes(w)).length*10;
+ candidates.sort((a,b)=>score(b)-score(a));
+ }
  const unique=candidates.filter((x,i,a)=>a.findIndex(y=>norm(y.text)===norm(x.text))===i);
  const previous=topicContext;
  reset();
@@ -1812,7 +1818,13 @@ if(!ranked.length && keys.length){
 const rule=rules.find(([p])=>p.test(q));
 const next=/\b(daarna|vervolgens)\b/.test(q);
 if(ranked.length){
-if(ranked[1]?.score===ranked[0].score){reset();return 'Welke herinnering bedoel je precies?';}
+if(ranked[1]?.score===ranked[0].score){
+ const tied=ranked.filter(x=>x.score===ranked[0].score);
+ const matching=rule?tied.filter(x=>rule[1].test(x.m.text)):[];
+ if(matching.length===1){ranked.splice(0,ranked.length,matching[0]);}
+ else if(active&&tied.some(x=>x.m===active)&&(!rule||rule[1].test(active.text))){ranked.splice(0,ranked.length,tied.find(x=>x.m===active));}
+ else{reset();return 'Welke herinnering bedoel je precies?';}
+}
 if(active!==ranked[0].m){active=ranked[0].m;position=-1;}
 }else if(!rule&&!next&&!/\b(daar|toen|erover|verder)\b/.test(q)){
 reset();return 'Ik kan daar geen passende herinnering bij vinden. Kun je je vraag anders stellen?';
@@ -2141,7 +2153,7 @@ window.fy45Source=(q,a)=>{clear();if(!q)return;let matches=rows().filter(x=>x.te
 new MutationObserver(()=>{if(!screen.classList.contains('active'))clear();}).observe(screen,{attributes:true,attributeFilter:['class']});
 for(const id of ['fy44Resume','fy44New','fy44Clear'])document.getElementById(id)?.addEventListener('click',clear);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)panel.querySelector('video')?.pause();});
-document.querySelector('footer').textContent='Forever You · V4.5 · Smart Memory Integration';
+document.querySelector('footer').textContent='Forever You · V4.5.1 · Smart Memory Fix';
 })();
 </script>
 </body>
