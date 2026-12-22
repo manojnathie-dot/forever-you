@@ -1748,6 +1748,7 @@ const rules=[
 ];
 function reset(){active=null;position=-1;topicContext=null;}
 function answer(raw){
+window.fy46Selected=null;
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ').trim();
 if(!q)return 'Typ eerst een vraag.';
 
@@ -1767,7 +1768,7 @@ const topic=topics.find(([name,re])=>re.test(q)) || (follow && topicContext ? to
 if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(q)){
  const [name,re]=topic, profile=read('fyTraining27'), training=read('fyTraining34');
  const candidates=[];
- const add=(text,source,title='')=>{if(typeof text==='string'&&text.trim())candidates.push({text:text.trim(),source,title});};
+ const add=(text,source,title='',id=null)=>{if(typeof text==='string'&&text.trim())candidates.push({text:text.trim(),source,title,id});};
  // Prefer a saved answer to a matching question over an unrelated story.
  for(const x of data.filter(x=>x.type==='moments')){
   const parts=String(x.text||'').split(/\n/);const first=parts[0];
@@ -1775,7 +1776,7 @@ if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(
  }
  for(const x of (training.done||[]))if(re.test(norm(x.question||'')))add(x.answer,'Opdrachten',x.question);
  add(profile[name],'Persoonlijkheid',name);
- for(const x of [...(window.fy38InterviewTexts||[])].sort((a,b)=>b.id-a.id))if(x.topic===name||re.test(norm(x.question||'')))add(x.text,'Interviewantwoorden',x.question);
+ for(const x of [...(window.fy38InterviewTexts||[])].sort((a,b)=>b.id-a.id))if(x.topic===name||re.test(norm(x.question||'')))add(x.text,'Interviewantwoorden',x.question,x.id);
  // Extra stories can be retrieved as literal excerpts when they contain the topic.
  if(!candidates.length)for(const x of (training.extra||[]))if(re.test(norm(x.answer||'')))add(x.answer,'Extra verhalen');
  if(!follow){
@@ -1792,6 +1793,7 @@ if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(
   const next=unique.find(x=>!seen.includes(x.text));
   topicContext={name,seen:next?[...seen,next.text]:seen};
   if(!next)return 'Over dit onderwerp is geen extra antwoord opgeslagen.';
+  window.fy46Selected=next;
   if(!follow)return next.text;
   const prefix={calm:'Er is ook dit antwoord opgeslagen: ',cheerful:'Er is nog een verhaal! ',serious:'Een aanvullend opgeslagen antwoord: '}[styleField.value]||'';
   return prefix+next.text;
@@ -2141,20 +2143,26 @@ render();document.querySelector('footer').textContent='Forever You · V4.4 · Co
 <script>
 (function(){
 const screen=document.getElementById('testConversation'),reply=document.getElementById('demoReply');
-const panel=document.createElement('div');panel.className='entry';panel.hidden=true;panel.id='fy45Source';reply.after(panel);
+const panel=document.createElement('div');panel.className='entry';panel.hidden=true;panel.id='fy45Source';reply.after(panel);const css=document.createElement('style');css.textContent='#fy45Source[hidden]{display:none!important}';document.head.append(css);
 let url=null;
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))||{};}catch(e){return {};}};
 function rows(){const t=read('fyTraining34');return [...(t.done||[]).map(x=>({source:'Opdrachten',title:x.question,text:x.answer})),...(t.extra||[]).map(x=>({source:'Extra verhalen',text:x.answer})),...Object.entries(read('fyTraining27')).map(([title,text])=>({source:'Persoonlijkheid',title,text})),...(window.fy38InterviewTexts||[]).map(x=>({...x,source:'Interviewantwoorden',title:x.topic+' '+x.question}))];}
 const ignored=new Set('vertellen weten houden houdt graag vind vindt leuk jouw jouwzelf favoriete favoriet graag eens vertellen hobby hobby’s'.split(' '));
 function rank(q,keys){keys=[...new Set(keys.filter(k=>!ignored.has(k)))];if(!keys.length)return [];return rows().map(x=>{const tokens=norm((x.title||'')+' '+(x.text||'')).match(/[a-z0-9]+/g)||[];return {...x,score:keys.filter(k=>tokens.includes(k)).length};}).filter(x=>x.score>0&&(x.text||x.video instanceof Blob)).sort((a,b)=>b.score-a.score);}
-window.fy45Search=(q,keys)=>{const a=rank(q,keys);if(!a.length)return null;if(a[1]?.score===a[0].score&&a[1].text!==a[0].text)return 'Ik heb meerdere passende verhalen. Kun je je vraag specifieker maken?';return a[0].text||'Er is een interviewvideo over dit onderwerp opgeslagen. De inhoud is niet automatisch geanalyseerd.';};
-function clear(){panel.querySelector('video')?.pause();if(url)URL.revokeObjectURL(url);url=null;panel.replaceChildren();panel.hidden=true;}
-window.fy45Source=(q,a)=>{clear();if(!q)return;let matches=rows().filter(x=>x.text&&norm(a).endsWith(norm(x.text)));if(a==='Er is een interviewvideo over dit onderwerp opgeslagen. De inhoud is niet automatisch geanalyseerd.')matches=rank(q,norm(q).match(/[a-z0-9]+/g)?.filter(x=>x.length>3)||[]).filter(x=>x.video instanceof Blob);if(!matches.length)return;const x=matches[0];panel.hidden=false;const label=document.createElement('p');label.className='note';label.textContent='Bron: '+x.source;panel.append(label);const video=matches.find(x=>x.video instanceof Blob);if(video){const b=document.createElement('button');b.className='secondary';b.textContent='Bekijk bijbehorende testvideo';b.onclick=()=>{if(url)return;const v=document.createElement('video');v.controls=true;v.playsInline=true;v.style.width='100%';url=URL.createObjectURL(video.video);v.src=url;panel.append(v);};panel.append(b);}};
+window.fy45Search=(q,keys)=>{const a=rank(q,keys);if(!a.length)return null;if(a[1]?.score===a[0].score&&(a[1].text!==a[0].text||(!a[0].text&&a[1].id!==a[0].id)))return 'Ik heb meerdere passende verhalen. Kun je je vraag specifieker maken?';window.fy46Selected=a[0];return a[0].text||'Er is een interviewvideo over dit onderwerp opgeslagen. De inhoud is niet automatisch geanalyseerd.';};
+function closeVideo(){const v=panel.querySelector('video');if(v){v.pause();v.removeAttribute('src');v.load();v.remove();}if(url)URL.revokeObjectURL(url);url=null;}
+function clear(){closeVideo();panel.replaceChildren();panel.hidden=true;}
+window.fy45Source=(q,a)=>{clear();if(!q)return;const x=window.fy46Selected;if(!x)return;panel.hidden=false;const label=document.createElement('p');label.className='note';label.textContent='Bron: '+x.source;panel.append(label);
+if(x.source!=='Interviewantwoorden'||x.id==null)return;
+const current=()=> (window.fy38InterviewTexts||[]).find(r=>r.id===x.id);
+if(!(current()?.video instanceof Blob))return;
+const b=document.createElement('button');b.type='button';b.textContent='Bekijk herinneringsvideo';const note=document.createElement('p');note.className='note';note.textContent='Fictieve interviewvideo bij dit antwoord. De inhoud is niet automatisch geanalyseerd.';panel.append(note,b);
+b.onclick=()=>{if(url){closeVideo();b.textContent='Bekijk herinneringsvideo';return;}const row=current();if(!(row?.video instanceof Blob)){note.textContent='Deze video is niet meer beschikbaar.';b.disabled=true;return;}window.speechSynthesis?.cancel();const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.style.width='100%';url=URL.createObjectURL(row.video);v.src=url;v.addEventListener('error',()=>{note.textContent='Deze video kan niet worden afgespeeld op dit apparaat.';});panel.append(v);b.textContent='Sluit herinneringsvideo';};};
 new MutationObserver(()=>{if(!screen.classList.contains('active'))clear();}).observe(screen,{attributes:true,attributeFilter:['class']});
 for(const id of ['fy44Resume','fy44New','fy44Clear'])document.getElementById(id)?.addEventListener('click',clear);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)panel.querySelector('video')?.pause();});
-document.querySelector('footer').textContent='Forever You · V4.5.2 · Conversation Start Fix';
+document.querySelector('footer').textContent='Forever You · V4.6 · Smart Video Memory';
 })();
 </script>
 </body>
