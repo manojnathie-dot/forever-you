@@ -830,7 +830,7 @@ if(!sound)stop();
 document.getElementById('voiceRead').onclick=speak;
 
 const observer=new MutationObserver(function(){
-if(reply.getClientRects().length &&
+if(!window.fy452Silent && reply.getClientRects().length &&
 !reply.textContent.includes('Welkom bij')){
 speak();
 }
@@ -1775,7 +1775,7 @@ if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(
  }
  for(const x of (training.done||[]))if(re.test(norm(x.question||'')))add(x.answer,'Opdrachten',x.question);
  add(profile[name],'Persoonlijkheid',name);
- for(const x of (window.fy38InterviewTexts||[]))if(x.topic===name||re.test(norm(x.question||'')))add(x.text,'Interviewantwoorden',x.question);
+ for(const x of [...(window.fy38InterviewTexts||[])].sort((a,b)=>b.id-a.id))if(x.topic===name||re.test(norm(x.question||'')))add(x.text,'Interviewantwoorden',x.question);
  // Extra stories can be retrieved as literal excerpts when they contain the topic.
  if(!candidates.length)for(const x of (training.extra||[]))if(re.test(norm(x.answer||'')))add(x.answer,'Extra verhalen');
  if(!follow){
@@ -2103,16 +2103,17 @@ const g=x=>document.getElementById('fy44'+x);
 function save(){try{localStorage.setItem(key,JSON.stringify(state));return true;}catch(e){return false;}}
 function render(){const sel=g('Select');sel.replaceChildren();state.sessions.forEach((a,i)=>sel.add(new Option('Gesprek '+(i+1)+' · '+a.length+(a.length===1?' vraag':' vragen'),String(i))));sel.value=String(state.current);show();}
 function show(){const list=g('List');list.replaceChildren();const a=state.sessions[Number(g('Select').value)]||[];if(!a.length)list.textContent='Nog geen vragen in dit gesprek.';for(const item of a){const box=document.createElement('div');box.className='entry';for(const t of ['Vraag: '+item.q,'Antwoord: '+item.a]){const p=document.createElement('p');p.textContent=t;box.append(p);}list.append(box);}}
-function restore(){const a=state.sessions[state.current];window.fy44RestoreContext?.(a.map(x=>x.q));question.value='';if(a.length)reply.textContent=a[a.length-1].a;else reply.textContent='Stel een vraag over een fictieve herinnering.';}
+function restore(greet=false){const a=state.sessions[state.current];window.fy44RestoreContext?.(a.map(x=>x.q));question.value='';window.speechSynthesis?.cancel();reply.style.boxShadow='';window.fy452Silent=!greet;reply.textContent=a.length?a[a.length-1].a:'Hallo, waar wil je vandaag over praten?';queueMicrotask(()=>{window.fy452Silent=false;});}
+function startNew(){if(state.sessions[state.current].length){state.sessions.push([]);state.current=state.sessions.length-1;}restore(true);render();status('Nieuw gesprek gestart.');}
 function status(t){g('Status').textContent=save()?t:'Opslaan mislukt. Geschiedenis is alleen tijdelijk beschikbaar.';}
 window.fy44Record=(q,a)=>{state.sessions[state.current].push({q,a});render();status('Gesprek lokaal opgeslagen.');};
 g('Select').onchange=show;
 g('Resume').onclick=()=>{state.current=Number(g('Select').value);restore();render();status('Gesprek hervat.');};
-g('New').onclick=()=>{if(state.sessions[state.current].length){state.sessions.push([]);state.current=state.sessions.length-1;}restore();render();status('Nieuw gesprek gestart.');};
+g('New').onclick=startNew;
 function clear(){state={current:0,sessions:[[]]};restore();render();status('Gespreksgeschiedenis gewist.');}
 g('Clear').onclick=()=>{if(confirm('Alle opgeslagen gesprekken wissen?'))clear();};
 document.querySelector('#settings button')?.addEventListener('click',clear);
-new MutationObserver(()=>{if(screen.classList.contains('active')){restore();render();}}).observe(screen,{attributes:true,attributeFilter:['class']});
+new MutationObserver(()=>{if(screen.classList.contains('active')){startNew();}}).observe(screen,{attributes:true,attributeFilter:['class']});
 render();document.querySelector('footer').textContent='Forever You · V4.4 · Conversation History';
 })();
 </script>
@@ -2153,7 +2154,7 @@ window.fy45Source=(q,a)=>{clear();if(!q)return;let matches=rows().filter(x=>x.te
 new MutationObserver(()=>{if(!screen.classList.contains('active'))clear();}).observe(screen,{attributes:true,attributeFilter:['class']});
 for(const id of ['fy44Resume','fy44New','fy44Clear'])document.getElementById(id)?.addEventListener('click',clear);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)panel.querySelector('video')?.pause();});
-document.querySelector('footer').textContent='Forever You · V4.5.1 · Smart Memory Fix';
+document.querySelector('footer').textContent='Forever You · V4.5.2 · Conversation Start Fix';
 })();
 </script>
 </body>
