@@ -1754,6 +1754,10 @@ const rules=[
 ];
 function reset(){active=null;position=-1;topicContext=null;}
 let pendingClarification=null;
+function clarificationOptions(){
+ const labels=[...new Set(data.filter(m=>m.type==='moments'&&typeof m.text==='string').map(m=>m.text.split(/[.!?\n]/)[0].trim()).filter(Boolean))].slice(0,4);
+ return labels.length?' Bijvoorbeeld: '+labels.join(' / ')+'.':'';
+}
 function resetSession(){pendingClarification=null;reset();visited=[];window.fy461Last=null;window.fy50Opened?.clear();}
 function answer(raw){
 const clean=norm(raw.trim()).replace(/[!?.,]+$/g,'').trim();
@@ -1761,19 +1765,26 @@ if(!clean)return 'Typ eerst een vraag.';
 if(pendingClarification){
  const pending=pendingClarification;
  if(/^(laat maar|annuleer|vergeet die vraag)$/.test(clean)){pendingClarification=null;return 'Prima. Over welke herinnering wil je iets weten?';}
- const label=clean.replace(/^(?:ik bedoel|het gaat om|over)\s+/,'').replace(/^(?:mijn|jouw|je|de|het|die|dat)\s+/,'');
+ const label=clean.replace(/^(?:nee[, ]+ik bedoel|nee[, ]+|ik bedoel|het gaat om|over)\s+/,'').replace(/^(?:mijn|jouw|je|de|het|die|dat)\s+/,'');
  const k=words(label);
  const matches=data.filter(m=>m.type==='moments'&&typeof m.text==='string').map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
  const short=k.length>0&&label.split(/\s+/).length<=6&&!/^(wat|waar|hoe|wie|wanneer|waarom|heb|kun|vertel|is|was)\b/.test(label);
  if(short){
-  if(!matches.length||matches[0].n===matches[1]?.n)return 'Welke herinnering bedoel je precies? Noem bijvoorbeeld een gebeurtenis of plaats.';
+  if(!matches.length||matches[0].n===matches[1]?.n)return 'Welke herinnering bedoel je precies? Noem bijvoorbeeld een gebeurtenis of plaats.'+clarificationOptions();
   pendingClarification=null;reset();active=matches[0].m;remember(active);
   return answerCore(pending,active);
  }
  pendingClarification=null;
 }
+const correction=clean.match(/^(?:nee[, ]+ik bedoel|ik bedoel|nee[, ]+het gaat om)\s+(.+)$/);
+if(correction){
+ const k=words(correction[1]);
+ const matches=data.filter(m=>m.type==='moments'&&typeof m.text==='string').map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
+ if(matches.length&&matches[0].n!==matches[1]?.n){reset();active=matches[0].m;remember(active);window.fy46Selected=null;window.fy50OnlyNew=false;return active.text;}
+ return 'Welke herinnering bedoel je precies?'+clarificationOptions();
+}
 const result=answerCore(raw);
-if(/^Welke herinnering bedoel je(?: precies)?\?$/.test(result))pendingClarification=raw;
+if(/^Welke herinnering bedoel je(?: precies)?\?$/.test(result)){pendingClarification=raw;return result+clarificationOptions();}
 return result;
 }
 function answerCore(raw,clarified=null){
@@ -2246,7 +2257,22 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V5.3.1 · Clarification Fix';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V5.4 · Intelligent Clarification & User Experience';})();
+</script>
+<style>
+#fy54QuestionWrap{position:relative;width:100%;display:flow-root}
+#fy54QuestionWrap #memoryQuestion{padding-right:60px;width:100%;box-sizing:border-box}
+#fy54Clear{position:absolute;right:8px;top:14px;width:44px;height:44px;display:grid;place-items:center;padding:0;margin:0;border:1px solid #738095;border-radius:50%;background:#344457;color:#d9b77d;font-size:26px;line-height:1;text-align:center}
+#fy54Clear[hidden]{display:none!important}
+</style>
+<script>
+(function(){const q=document.getElementById('memoryQuestion');if(!q)return;
+const wrap=document.createElement('div');wrap.id='fy54QuestionWrap';q.before(wrap);wrap.append(q);
+const b=document.createElement('button');b.type='button';b.id='fy54Clear';b.textContent='×';b.setAttribute('aria-label','Wis de volledige vraag');wrap.append(b);
+function sync(){b.hidden=!q.value.length;}
+q.addEventListener('input',sync);const d=Object.getOwnPropertyDescriptor(q,'value')||Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');
+Object.defineProperty(q,'value',{configurable:true,get(){return d.get.call(this)},set(v){d.set.call(this,v);sync();}});
+b.addEventListener('click',()=>{q.value='';q.dispatchEvent(new Event('input',{bubbles:true}));q.focus();});sync();})();
 </script>
 </body>
 </html>
