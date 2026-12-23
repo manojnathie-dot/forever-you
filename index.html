@@ -1711,6 +1711,8 @@ const ask=document.getElementById('memoryAsk');
 const question=document.getElementById('memoryQuestion');
 const reply=document.getElementById('demoReply');
 let active=null, position=-1, topicContext=null;
+let visited=[];
+function remember(m){if(m){visited=visited.filter(x=>x!==m);visited.push(m);if(visited.length>20)visited.shift();}}
 const personalityKey='fyPersonality26';
 const styleField=document.createElement('select');
 styleField.id='fyPersonality';
@@ -1751,11 +1753,14 @@ const rules=[
 [/\b(wat deed|wat heb .* gedaan|wat ging .* doen)\b/, /\b(ging|gingen|deed|deden|gezwommen|zwemmen|gespeeld|gewandeld|bezocht)\b/i]
 ];
 function reset(){active=null;position=-1;topicContext=null;}
+function resetSession(){reset();visited=[];window.fy461Last=null;window.fy50Opened?.clear();}
 function answer(raw){
 window.fy46Selected=null;
 window.fy50OnlyNew=false;
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ').trim();
 if(!q)return 'Typ eerst een vraag.';
+const recall=q.match(/^(?:ga terug naar|terug naar|vertel opnieuw over|vertel nog eens over) (.+)$/);
+if(recall){const term=recall[1];const valid=visited.filter(m=>data.includes(m));const generic=/^(?:de )?(?:vorige|eerste|laatste) herinnering$/.test(term);let found;if(generic){found=term.includes('eerste')?valid[0]:term.includes('vorige')?valid.filter(m=>m!==active).at(-1):valid.at(-1);}else{const k=words(term);const matches=valid.map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);if(matches.length&&matches[0].n!==matches[1]?.n)found=matches[0].m;}if(!found)return 'Welke eerdere herinnering bedoel je?';reset();active=found;remember(found);return found.text;}
 const social=[[/^(?:oh |o |ja |nou )?(?:wat (?:heel )?leuk|dat is (?:heel )?leuk|dat klinkt leuk|wat mooi|dat is mooi|wat fijn|heel leuk|geweldig|fantastisch|super|tof|leuk|mooi|fijn|bijzonder|wat bijzonder)$/, 'positive'],[/^(?:heel erg bedankt|hartelijk bedankt|bedankt|dank je|dankjewel|dank je wel|thanks)$/, 'thanks'],[/^(?:ha(?:ha)+|wat grappig|grappig|dat is grappig|daar moet ik om lachen)$/, 'funny'],[/^(?:dat is serieus|wat ernstig|dat klinkt ernstig)$/, 'serious']];
 const socialMatch=social.find(([re])=>re.test(q));
 if(socialMatch){window.fy46Selected=window.fy461Last||null;return react(socialMatch[1]);}
@@ -1854,10 +1859,11 @@ if(ranked[1]?.score===ranked[0].score){
  else if(active&&tied.some(x=>x.m===active)&&(!rule||rule[1].test(active.text))){ranked.splice(0,ranked.length,tied.find(x=>x.m===active));}
  else{reset();return 'Welke herinnering bedoel je precies?';}
 }
-if(active!==ranked[0].m){active=ranked[0].m;position=-1;}
+if(active!==ranked[0].m){active=ranked[0].m;position=-1;topicContext=null;}
+remember(active);
 }else if(!rule&&!next&&!/\b(daar|toen|erover|verder)\b/.test(q)){
 reset();return 'Ik kan daar geen passende herinnering bij vinden. Kun je je vraag anders stellen?';
-}else if(keys.length){return 'Ik kan daar geen passende herinnering bij vinden. Kun je je vraag anders stellen?';}
+}else if(keys.length){reset();return 'Ik kan daar geen passende herinnering bij vinden. Kun je je vraag anders stellen?';}
 if(!active)return 'Welke herinnering bedoel je?';
 const lines=active.text.match(/[^.!?\n]+[.!?]?/g)?.map(s=>s.trim()).filter(Boolean)||[];
 if(birthdayDate){const date=lines.find(s=>/\b\d{1,2}\s+(januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)\b/i.test(s)&&/\b(verjaardag|jarig|geboren)\b/i.test(s));return date||'De exacte datum staat niet in deze herinnering. '+active.text;}
@@ -1866,11 +1872,11 @@ if(rule){const i=lines.findIndex(s=>rule[1].test(s));if(i<0)return 'Die informat
 position=-1;return active.text;
 }
 ask.onclick=()=>{const q=question.value.trim();reply.textContent=answer(question.value);window.fy45Source?.(q,reply.textContent);if(q)window.fy44Record?.(q,reply.textContent);};
-window.fy44ResetContext=reset;
-window.fy44RestoreContext=questions=>{reset();for(const q of questions)answer(q);};
+window.fy44ResetContext=resetSession;
+window.fy44RestoreContext=questions=>{resetSession();for(const q of questions){answer(q);window.fy461Last=window.fy46Selected||null;}};
 question.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ask.click();}});
 const oldGo=window.go;
-window.go=function(){reset();return oldGo.apply(this,arguments);};
+window.go=function(){resetSession();return oldGo.apply(this,arguments);};
 ['fyLiveStart','fyLiveStop'].forEach(id=>document.getElementById(id)?.addEventListener('click',reset));
 document.querySelector('footer').textContent='Forever You · V2.6.1 · Personality Improvement';
 })();
@@ -2207,7 +2213,13 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 <style>
 #fy51Back{position:fixed;left:max(2px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);z-index:1000;width:44px;height:48px;margin:0;padding:0;display:grid;place-items:center;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px;box-shadow:0 2px 8px #0005}#fy51Back[hidden]{display:none!important}.fy51Actions{display:flex;gap:8px}.fy51Actions button{flex:1;min-width:0;text-align:center;padding:12px 5px;font-size:15px}body.fy51Sub main{padding-left: max(48px,calc(env(safe-area-inset-left) + 46px))}
 </style><script>
-(function(){const active=()=>document.querySelector('section.active')?.id;const root=id=>id==='home'||id==='welcome';const trail=[];const previous=window.go;const b=document.createElement('button');b.id='fy51Back';b.type='button';b.setAttribute('aria-label','Terug naar vorig menu');b.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';document.body.append(b);function sync(){const sub=!!active()&&!root(active());b.hidden=!sub;document.body.classList.toggle('fy51Sub',sub);}window.go=function(id){const from=active();const result=previous.apply(this,arguments);const to=active();if(to!==from){if(root(to))trail.length=0;else if(from)trail.push(from);}sync();return result;};b.onclick=()=>{const target=trail.pop()||'home';previous.call(window,target);if(root(active()))trail.length=0;sync();};sync();document.querySelector('footer').textContent='Forever You · V5.1 · Navigation & Editing';})();
+(function(){const active=()=>document.querySelector('section.active')?.id;const root=id=>id==='home'||id==='welcome';const trail=[];const previous=window.go;const b=document.createElement('button');b.id='fy51Back';b.type='button';b.setAttribute('aria-label','Terug naar vorig menu');b.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';document.body.append(b);function sync(){const sub=!!active()&&!root(active());b.hidden=!sub;document.body.classList.toggle('fy51Sub',sub);}window.go=function(id){const from=active();const result=previous.apply(this,arguments);const to=active();if(to!==from){if(root(to))trail.length=0;else if(from)trail.push(from);}sync();return result;};b.onclick=()=>{const target=trail.pop()||'home';if(active()==='creatorDetail'&&target==='createAvatar'){window.returnCreator();trail.pop();}else previous.call(window,target);if(root(active()))trail.length=0;sync();};sync();document.querySelector('footer').textContent='Forever You · V5.1 · Navigation & Editing';})();
+</script>
+<style>
+#back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
+#fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
+</style><script>
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V5.2 · Smart Navigation & Conversation Memory';})();
 </script>
 </body>
 </html>
