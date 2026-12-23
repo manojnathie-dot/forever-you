@@ -1765,13 +1765,17 @@ function naturalQuestion(raw){
  const corrected=raw.replace(/\b(?:waneer|waner|wanneer)\b/gi,'wanneer');
  const q=norm(corrected.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ');
  const variants=[
+ [/^(?:(?:kun|kan|wil|zou) (?:je|jij) (?:dat|het|je laatste antwoord) (?:nog (?:een keer|eens|maals) |opnieuw )?(?:zeggen|herhalen)(?: kunnen)?|zeg (?:dat|het) nog (?:een keer|eens)|herhaal (?:je laatste antwoord|het laatste antwoord))$/, 'kun je dat herhalen'],
+ [/^(?:wat was|welke was) (?:de|onze) (eerste|tweede|derde|laatste|vorige) herinnering (?:waarover (?:we|wij) (?:spraken|praatten|hebben gesproken)|waar (?:we|wij) het over (?:hadden|hebben gehad)|die (?:we|wij) (?:bespraken|hebben besproken))$/, ''],
  [/^(?:en )?(?:wat was (?:je|jouw|het) cadeau(?:tje)?|welk cadeau(?:tje)? (?:heb|had) (?:je|jij) (?:toen )?gekregen|wat (?:heb|had) (?:je|jij) gekregen|wat kreeg (?:je|jij) (?:als cadeau|voor cadeau)|wat (?:ontving|kreeg) (?:je|jij))$/, 'wat kreeg je toen'],
  [/^(?:en )?(?:waar vond (?:dat|het) plaats|op welke locatie was dat|waar ben (?:je|jij) geweest|waar speelde dat zich af)$/, 'waar was dat'],
  [/^(?:en )?(?:wat (?:heb|had) (?:je|jij) gedaan|wat (?:deed|deden) (?:je|jij|jullie) precies|hoe bracht (?:je|jij) daar de tijd door)$/, 'wat deed je daar'],
  [/^(?:en )?(?:welke (?:activiteit(?:en)?|bezigheid|bezigheden) (?:heb|had) (?:je|jij|jullie) (?:(?:daar|toen) )?gedaan|wat voor activiteiten? (?:deed|deden) (?:je|jij|jullie)(?: (?:daar|toen))?|waar hield (?:je|jij) je (?:daar|toen) mee bezig)$/, 'wat deed je daar'],
  [/^(?:en )?(?:wat kwam er daarna|wat volgde daarop|hoe liep dat verder|wat gebeurde er vervolgens)$/, 'wat deed je daarna']
  ];
- return variants.find(([re])=>re.test(q))?.[1]||corrected;
+ const match=variants.find(([re])=>re.test(q));
+ if(match&&match[1]==='')return 'wat was de '+q.match(/\b(eerste|tweede|derde|laatste|vorige)\b/)[1]+' herinnering';
+ return match?.[1]||corrected;
 }
 function answer(raw){
 const clean=norm(raw.trim()).replace(/[!?.,]+$/g,'').trim();
@@ -1831,7 +1835,7 @@ if(/^(?:ok|oke|oké|aha|duidelijk|ik begrijp het|ik snap het|goed om te weten|in
 if(/^(?:kun je dat herhalen|herhaal dat|wat zei je net|zeg dat nog eens)$/.test(q)){window.fy46Selected=window.fy461Last||null;return lastDialogueAnswer||'Er is nog geen eerder antwoord in dit gesprek.';}
 // V5.9: varied conversational acknowledgements, preserving topic and source.
 const informal=[
- [/^(?:echt waar|echt|serieus|meen je dat|is dat zo|oh echt|o echt)$/, 'surprise', ['Ja, dat klopt volgens deze herinnering.','Ja, zo is het vastgelegd.']],
+ [/^(?:echt waar|echt|serieus|meen je dat|is dat zo|oh echt|o echt)$/, 'surprise', ['Ja, dat klopt.','Ja, zo staat het in de herinnering.']],
  [/^(?:wat bijzonder|heel bijzonder|dat is bijzonder|wat interessant|heel interessant|dat is interessant|dat klinkt interessant|wat boeiend|heel boeiend)$/, 'interest', ['Zal ik je er nog iets over vertellen?','Vraag gerust verder.','Wat zou je er nog over willen weten?']],
  [/^(?:vertel gerust verder|ga verder|en toen|en daarna|wat gebeurde er daarna)$/, 'continue', []]
 ];
@@ -1986,7 +1990,7 @@ if(timeQuestion||reasonQuestion||personQuestion||mannerQuestion){
  return timeQuestion?'Dat weet ik niet meer precies. Het tijdstip staat niet duidelijk in deze herinnering.':reasonQuestion?'De reden kan ik niet betrouwbaar uit deze herinnering halen.':personQuestion?'Ik kan niet met zekerheid zeggen wie je bedoelt op basis van deze herinnering.':'Dat kan ik niet betrouwbaar uitleggen op basis van deze herinnering.';
 }
 if(next){const i=lines.findIndex((s,i)=>i>position&&/\b(daarna|vervolgens)\b/i.test(s));if(i<0)return 'Over wat er daarna gebeurde is niets meer vastgelegd.';position=i;return lines[i];}
-if(rule){const i=lines.findIndex(s=>rule[1].test(s));if(i<0)return 'Dat kan ik helaas niet uit deze herinnering halen.';position=i;return lines[i];}
+if(rule){const i=lines.findIndex(s=>rule[1].test(s));if(i<0)return 'Daarover is helaas niets meer opgeslagen.';position=i;return lines[i];}
 position=-1;return active.text;
 }
 ask.onclick=()=>{const q=question.value.trim();reply.textContent=answer(question.value);if(q)lastDialogueAnswer=reply.textContent;window.fy45Source?.(q,reply.textContent);if(q)window.fy44Record?.(q,reply.textContent);};
@@ -2337,7 +2341,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.0 · Natural Dialogue Engine';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.1 · Natural Language Recognition';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
