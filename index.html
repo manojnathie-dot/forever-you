@@ -1902,7 +1902,9 @@ if(/^(hallo|hoi|hey|goedemorgen|goedenavond)$/.test(q))return ({calm:'Hallo. Nee
 if(/^(vertel verder|vertel meer|en toen|en daarna|wat gebeurde er toen|wat gebeurde er daarna|wat gebeurde daarna|en wat toen|wat kwam daarna)$/.test(q))q='wat deed je daarna';
 if(/^(?:en )?(?:wat (?:deed|deden) (?:je|jij|jullie|we|wij) (?:daarna|vervolgens|toen)|wat gebeurde (?:er )?(?:toen|daarna|vervolgens)|hoe ging het verder|hoe ging dat verder)$/.test(q))q='wat deed je daarna';
 q=q.replace(/\b(ontving|ontvangen)\b/g,'kreeg').replace(/\b(presentje|geschenk)\b/g,'cadeau').replace(/\b(geconsumeerd|opgegeten)\b/g,'gegeten').replace(/\b(op welke plek|in welke stad|in welk land)\b/g,'waar').replace(/\b(wat heb je daar gedaan|wat heb jij daar gedaan|wat deed jij daar)\b/g,'wat deed je daar');
-const birthdayDate=/\b(wanneer|welke datum|op welke dag)\b/.test(q)&&/\b(jarig|verjaardag|geboren)\b/.test(q);
+const birthdayDate=/\b(wanneer|welke datum|op welke dag)\b/.test(q)&&/\b(jarig|verjaardag|geboren)\b/.test(q)&&!/\b(vierde|gevierd|vieren|feest)\b/.test(q);
+const celebrationDate=/\b(wanneer|welke datum|op welke dag)\b/.test(q)&&/\b(verjaardag|verjaardagsfeest)\b/.test(q)&&/\b(vierde|gevierd|vieren|feest)\b/.test(q);
+const ageQuestion=/^hoe oud\b/.test(q);
 const timeQuestion=/^(?:wanneer|op welke (?:dag|datum)|hoe laat|in welk jaar)\b/.test(q);
 const reasonQuestion=/^(?:waarom|om welke reden)\b/.test(q);
 const personQuestion=/^wie\b/.test(q);
@@ -1912,7 +1914,7 @@ const memories=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
 if(active&&!memories.includes(active))reset();
 const keys=[...new Set(words(q))];
 const contextOnly=/^(?:wat (?:deed|deden|kreeg|krijg|at|aten) (?:je|jij|jullie|we|wij) (?:daar|toen|daarna|vervolgens)|waar (?:was|waren) (?:dat|je|jij|jullie|we|wij)(?: (?:toen|daar))?|met wie (?:was|waren|ging|gingen) (?:je|jij|jullie|we|wij)(?: (?:daar|toen))?|wat heb (?:je|jij) (?:daar|toen) gedaan)$/.test(q);
-if(contextOnly&&!clarified){if(!active)return 'Welke herinnering bedoel je?';keys.length=0;}
+if((contextOnly||(ageQuestion&&/^hoe oud (?:werd|was) (?:je|jij) (?:toen|daar)$/.test(q)))&&!clarified){if(!active)return 'Welke herinnering bedoel je?';keys.length=0;}
 const ranked=clarified&&memories.includes(clarified)?[{m:clarified,score:1}]:memories.map(m=>({m,score:keys.filter(k=>words(m.text).includes(k)).length})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
 // V4.5: search additional written sources when no life moment matches.
 if(!ranked.length && keys.length){
@@ -1941,8 +1943,12 @@ if(!active)return 'Welke herinnering bedoel je?';
 const lines=active.text.match(/[^.!?\n]+[.!?]?/g)?.map(s=>s.trim()).filter(Boolean)||[];
 // V5.7.2: require evidence of the requested information; do not substitute the whole story.
 if(birthdayDate){const date=lines.find(s=>/\b\d{1,2}\s+(januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)\b/i.test(s)&&/\b(jarig|geboren|verjaardag is|verjaardag valt)\b/i.test(s));return date||'Dat weet ik niet precies. Mijn geboortedatum staat niet in deze herinnering.';}
+if(ageQuestion){const age=lines.find(s=>/\b(?:ik (?:was|werd) \d{1,3}(?: jaar(?: oud)?)?|ik ben \d{1,3} jaar oud)\b/i.test(s));return age||'Dat weet ik niet meer precies. Mijn leeftijd staat niet in deze herinnering.';}
+if(celebrationDate){const date=lines.find(s=>/\b\d{1,2}\s+(januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)\b/i.test(s)&&/\b(vierde|gevierd)\b/i.test(s)&&/\bverjaardag\b/i.test(s));return date||'Ik weet niet meer precies op welke datum ik mijn verjaardag vierde.';}
 if(timeQuestion||reasonQuestion||personQuestion||mannerQuestion){
- return timeQuestion?'Dat weet ik niet precies. Het gevraagde tijdstip kan ik niet betrouwbaar uit deze herinnering halen.':reasonQuestion?'De reden kan ik niet betrouwbaar uit deze herinnering halen.':personQuestion?'Ik kan niet met zekerheid zeggen wie je bedoelt op basis van deze herinnering.':'Dat kan ik niet betrouwbaar uitleggen op basis van deze herinnering.';
+ const vacation=lines.find(s=>/^ik was op vakantie in [^.!?]+[.!?]?$/i.test(s));
+ if(timeQuestion&&/\bvakantie\b/.test(q)&&vacation)return 'Dat weet ik niet meer precies. Ik weet wel dat '+vacation.replace(/^Ik was op vakantie in (.+?)[.!?]?$/i,'ik in $1 op vakantie was.');
+ return timeQuestion?'Dat weet ik niet meer precies. Het tijdstip staat niet duidelijk in deze herinnering.':reasonQuestion?'De reden kan ik niet betrouwbaar uit deze herinnering halen.':personQuestion?'Ik kan niet met zekerheid zeggen wie je bedoelt op basis van deze herinnering.':'Dat kan ik niet betrouwbaar uitleggen op basis van deze herinnering.';
 }
 if(next){const i=lines.findIndex((s,i)=>i>position&&/\b(daarna|vervolgens)\b/i.test(s));if(i<0)return 'Wat er daarna gebeurde is niet opgeslagen.';position=i;return lines[i];}
 if(rule){const i=lines.findIndex(s=>rule[1].test(s));if(i<0)return 'Die informatie staat niet duidelijk in de herinnering.';position=i;return lines[i];}
@@ -2296,7 +2302,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V5.7.3 · Answer Priority Fix';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V5.7.4 · Natural & Reliable Answers';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
