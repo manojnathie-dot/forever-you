@@ -1749,7 +1749,7 @@ const rules=[
 [/\bhoe oud\b/, /\b\d+\s+jaar oud\b/i],
 [/\b(at|gegeten|eten)\b/, /\b(at|aten|gegeten)\b/i],
 [/\b(voelde|gevoel)\b/, /\b(voelde|blij|verdrietig)\b/i],
-[/\b(waar|welke plaats|welk land)\b/, /\b(in|naar|bij|op)\b/i],
+[/\b(waar|welke plaats|welk land)\b/, /\b(?:in|naar|bij|op)\s+(?:[A-Z][\p{L}-]+|(?:het|de)\s+(?:strand|camping|school|markt|station|luchthaven))\b/u],
 [/\b(wat deed|wat deden|wat heb .* gedaan|wat ging .* doen)\b/, /\b(ging|gingen|deed|deden|gezwommen|zwemmen|gespeeld|gewandeld|bezocht)\b/i]
 ];
 function reset(){active=null;position=-1;topicContext=null;}
@@ -1902,6 +1902,10 @@ if(/^(vertel verder|vertel meer|en toen|en daarna|wat gebeurde er toen|wat gebeu
 if(/^(?:en )?(?:wat (?:deed|deden) (?:je|jij|jullie|we|wij) (?:daarna|vervolgens|toen)|wat gebeurde (?:er )?(?:toen|daarna|vervolgens)|hoe ging het verder|hoe ging dat verder)$/.test(q))q='wat deed je daarna';
 q=q.replace(/\b(ontving|ontvangen)\b/g,'kreeg').replace(/\b(presentje|geschenk)\b/g,'cadeau').replace(/\b(geconsumeerd|opgegeten)\b/g,'gegeten').replace(/\b(op welke plek|in welke stad|in welk land)\b/g,'waar').replace(/\b(wat heb je daar gedaan|wat heb jij daar gedaan|wat deed jij daar)\b/g,'wat deed je daar');
 const birthdayDate=/\b(wanneer|welke datum|op welke dag)\b/.test(q)&&/\b(jarig|verjaardag|geboren)\b/.test(q);
+const timeQuestion=/^(?:wanneer|op welke (?:dag|datum)|hoe laat|in welk jaar)\b/.test(q);
+const reasonQuestion=/^(?:waarom|om welke reden)\b/.test(q);
+const personQuestion=/^wie\b/.test(q);
+const mannerQuestion=/^hoe\b/.test(q)&&!/^hoe oud\b/.test(q);
 q=q.replace(/\bjarig\b/g,'verjaardag');
 const memories=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
 if(active&&!memories.includes(active))reset();
@@ -1911,7 +1915,7 @@ if(contextOnly&&!clarified){if(!active)return 'Welke herinnering bedoel je?';key
 const ranked=clarified&&memories.includes(clarified)?[{m:clarified,score:1}]:memories.map(m=>({m,score:keys.filter(k=>words(m.text).includes(k)).length})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
 // V4.5: search additional written sources when no life moment matches.
 if(!ranked.length && keys.length){
- const extra=window.fy45Search?.(q,keys);
+ const extra=!(timeQuestion||reasonQuestion||personQuestion||mannerQuestion)?window.fy45Search?.(q,keys):null;
  if(extra){reset();return extra;}
 }
 const rule=rules.find(([p])=>p.test(q));
@@ -1934,7 +1938,11 @@ return 'Ik kan daar geen passende herinnering bij vinden. Kun je je vraag anders
 }else if(keys.length){return 'Ik kan daar geen passende herinnering bij vinden. Kun je je vraag anders stellen?';}
 if(!active)return 'Welke herinnering bedoel je?';
 const lines=active.text.match(/[^.!?\n]+[.!?]?/g)?.map(s=>s.trim()).filter(Boolean)||[];
-if(birthdayDate){const date=lines.find(s=>/\b\d{1,2}\s+(januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)\b/i.test(s)&&/\b(verjaardag|jarig|geboren)\b/i.test(s));return date||'De exacte datum staat niet in deze herinnering. '+active.text;}
+// V5.7.2: require evidence of the requested information; do not substitute the whole story.
+if(birthdayDate){const date=lines.find(s=>/\b\d{1,2}\s+(januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)\b/i.test(s)&&/\b(jarig|geboren|verjaardag is|verjaardag valt)\b/i.test(s));return date||'Dat weet ik niet precies. Mijn geboortedatum staat niet in deze herinnering.';}
+if(timeQuestion||reasonQuestion||personQuestion||mannerQuestion){
+ return timeQuestion?'Dat weet ik niet precies. Het gevraagde tijdstip kan ik niet betrouwbaar uit deze herinnering halen.':reasonQuestion?'De reden kan ik niet betrouwbaar uit deze herinnering halen.':personQuestion?'Ik kan niet met zekerheid zeggen wie je bedoelt op basis van deze herinnering.':'Dat kan ik niet betrouwbaar uitleggen op basis van deze herinnering.';
+}
 if(next){const i=lines.findIndex((s,i)=>i>position&&/\b(daarna|vervolgens)\b/i.test(s));if(i<0)return 'Wat er daarna gebeurde is niet opgeslagen.';position=i;return lines[i];}
 if(rule){const i=lines.findIndex(s=>rule[1].test(s));if(i<0)return 'Die informatie staat niet duidelijk in de herinnering.';position=i;return lines[i];}
 position=-1;return active.text;
@@ -2287,7 +2295,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V5.7.1 · Natural Language & Context Fix';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V5.7.2 · Smart Question Understanding';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
