@@ -1735,9 +1735,21 @@ const phrases={
  cheerful:{positive:['Wat leuk!','Dat klinkt geweldig!'],thanks:['Graag gedaan!','Met plezier!'],funny:['Haha, wat grappig!','Dat is een leuke opmerking!'],serious:['Dat klinkt serieus.','Dat verdient aandacht.']},
  serious:{positive:['Fijn om te horen.','Dank voor je reactie.'],thanks:['Graag gedaan.','Geen dank.'],funny:['Dat is een grappige opmerking.','Een luchtige reactie.'],serious:['Dat is een serieus onderwerp.','Dat verdient aandacht.']}
 };
+// V6.2: deterministic variation and evidence-based follow-up prompts.
+function conversationPrompt(n){
+ if(active&&data.includes(active)){
+  const t=active.text||'';const options=[];
+  if(/\b(kreeg|kregen|gekregen)\b/i.test(t))options.push('Wil je weten wat ik cadeau kreeg?');
+  if(/\b(ging zwemmen|gezwommen|ging wandelen|gewandeld)\b/i.test(t))options.push('Wil je weten wat ik daar deed?');
+  if(/\b(daarna|vervolgens)\b/i.test(t))options.push('Wil je weten wat er daarna gebeurde?');
+  options.push('Wil je nog iets over deze herinnering weten?');
+  return options[n%options.length];
+ }
+ return topicContext?'Wil je nog iets over dit onderwerp weten?':'Over welke herinnering wil je iets weten?';
+}
 function react(kind){const style=styleField.value||'calm';const key=style+kind;const options=phrases[style][kind];const n=counts[key]||0;counts[key]=n+1;
-const prompts=active?[' Wil je nog iets over deze herinnering weten?','']:topicContext?[' Wil je nog een opgeslagen antwoord over dit onderwerp horen?',' Wil je meer weten over dit onderwerp?']:[' Over welke herinnering wil je iets weten?'];
-return options[n%options.length]+(['positive','funny'].includes(kind)?prompts[n%prompts.length]:'');}
+return options[n%options.length]+(['positive','funny'].includes(kind)?' '+conversationPrompt(n):'');}
+
 
 
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -1831,11 +1843,11 @@ if(recall){const term=recall[1];const generic=/^(?:(?:de|onze|mijn|jouw) )?(?:vo
 }
 
 const social=[[/^(?:oh |o |ja |nou )?(?:wat (?:heel )?leuk|dat is (?:heel )?leuk|dat klinkt leuk|wat mooi|dat is mooi|wat fijn|heel leuk|geweldig|fantastisch|super|tof|leuk|mooi|fijn|bijzonder|wat bijzonder)$/, 'positive'],[/^(?:heel erg bedankt|hartelijk bedankt|bedankt|dank je|dankjewel|dank je wel|thanks)$/, 'thanks'],[/^(?:ha(?:ha)+|wat grappig|grappig|dat is grappig|daar moet ik om lachen)$/, 'funny'],[/^(?:dat is serieus|wat ernstig|dat klinkt ernstig)$/, 'serious']];
-if(/^(?:ok|oke|oké|aha|duidelijk|ik begrijp het|ik snap het|goed om te weten|interessant|dat begrijp ik)$/.test(q)){window.fy46Selected=window.fy461Last||null;return 'Prima, vraag gerust verder.';}
+if(/^(?:ok|oke|oké|aha|duidelijk|ik begrijp het|ik snap het|goed om te weten|interessant|dat begrijp ik)$/.test(q)){window.fy46Selected=window.fy461Last||null;const n=counts.ack||0;counts.ack=n+1;return ['Prima.','Duidelijk.','Goed.'][n%3]+' '+conversationPrompt(n);}
 if(/^(?:kun je dat herhalen|herhaal dat|wat zei je net|zeg dat nog eens)$/.test(q)){window.fy46Selected=window.fy461Last||null;return lastDialogueAnswer||'Er is nog geen eerder antwoord in dit gesprek.';}
 // V5.9: varied conversational acknowledgements, preserving topic and source.
 const informal=[
- [/^(?:echt waar|echt|serieus|meen je dat|is dat zo|oh echt|o echt)$/, 'surprise', ['Ja, dat klopt.','Ja, zo staat het in de herinnering.']],
+ [/^(?:echt waar|echt|serieus|meen je dat|is dat zo|oh echt|o echt)$/, 'surprise', ['Ja, dat klopt.','Ja, dat staat zo opgeslagen.','Inderdaad.']],
  [/^(?:wat bijzonder|heel bijzonder|dat is bijzonder|wat interessant|heel interessant|dat is interessant|dat klinkt interessant|wat boeiend|heel boeiend)$/, 'interest', ['Zal ik je er nog iets over vertellen?','Vraag gerust verder.','Wat zou je er nog over willen weten?']],
  [/^(?:vertel gerust verder|ga verder|en toen|en daarna|wat gebeurde er daarna)$/, 'continue', []]
 ];
@@ -1849,7 +1861,7 @@ if(informalMatch){
  if(!hasMemory&&!topicContext&&!window.fy46Selected)return 'Over welke herinnering wil je iets weten?';
  const key='informal:'+kind;const n=counts[key]||0;counts[key]=n+1;
  if(!hasMemory)return kind==='surprise'?'Dat is gebaseerd op het opgeslagen antwoord.':'Wil je meer weten over dit onderwerp?';
- return options[n%options.length];
+ return kind==='interest'?conversationPrompt(n):options[n%options.length];
  }
 }
 // V5.8.1: acknowledge interest without changing the current memory.
@@ -1976,8 +1988,8 @@ if(ranked[1]?.score===ranked[0].score){
 if(active!==ranked[0].m){active=ranked[0].m;position=-1;topicContext=null;}
 remember(active);
 }else if(!rule&&!next&&!/\b(daar|toen|erover|verder)\b/.test(q)){
-return 'Daar kan ik geen passende herinnering bij vinden. Kun je iets specifieker zijn?';
-}else if(keys.length){return 'Daar kan ik geen passende herinnering bij vinden. Kun je iets specifieker zijn?';}
+return 'Ik kan daar geen passende herinnering bij vinden. Kun je een gebeurtenis of plaats noemen?';
+}else if(keys.length){return 'Ik kan daar geen passende herinnering bij vinden. Kun je een gebeurtenis of plaats noemen?';}
 if(!active)return 'Welke herinnering bedoel je?';
 const lines=active.text.match(/[^.!?\n]+[.!?]?/g)?.map(s=>s.trim()).filter(Boolean)||[];
 // V5.7.2: require evidence of the requested information; do not substitute the whole story.
@@ -2341,7 +2353,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.1 · Natural Language Recognition';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.2 · Natural Conversation Intelligence';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
