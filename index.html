@@ -1977,6 +1977,22 @@ const mannerQuestion=/^hoe\b/.test(q)&&!/^hoe oud\b/.test(q);
 q=q.replace(/\bjarig\b/g,'verjaardag');
 const memories=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
 if(active&&!memories.includes(active))reset();
+// V6.2.2: resolve explicit chronological references within the active memory.
+const afterEvent=q.match(/^(?:en )?wat (?:deed|deden) (?:je|jij|jullie|we|wij) na (.+)$/);
+if(afterEvent&&active&&!clarified){
+ const terms=words(afterEvent[1]);
+ const stem=w=>w.replace(/(?:en|e)$/,'');
+ const parts=memoryLines(active);
+ const matches=parts.map((line,i)=>({line,i})).filter(({line})=>terms.length&&terms.every(t=>words(line).some(w=>stem(w)===stem(t))));
+ if(matches.length===1){
+  const i=matches[0].i;
+  if(i===parts.length-1)return 'Dat weet ik eerlijk gezegd niet meer.';
+  if(/^(?:daarna|vervolgens|toen)\b/i.test(parts[i+1])){position=i+1;return parts[i+1];}
+  return 'Dat weet ik eerlijk gezegd niet meer.';
+ }
+ if(matches.length>1)return 'Welk moment bedoel je precies?';
+ return 'Dat weet ik eerlijk gezegd niet meer.';
+}
 const keys=[...new Set(words(q))];
 const contextOnly=/^(?:wat (?:deed|deden|kreeg|krijg|at|aten) (?:je|jij|jullie|we|wij) (?:daar|toen|daarna|vervolgens)|waar (?:was|waren) (?:dat|je|jij|jullie|we|wij)(?: (?:toen|daar))?|met wie (?:was|waren|ging|gingen) (?:je|jij|jullie|we|wij)(?: (?:daar|toen))?|wat heb (?:je|jij) (?:daar|toen) gedaan)$/.test(q);
 if((contextOnly||(ageQuestion&&/^hoe oud (?:werd|was) (?:je|jij) (?:toen|daar)$/.test(q)))&&!clarified){if(!active)return 'Welke herinnering bedoel je?';keys.length=0;}
@@ -2015,8 +2031,8 @@ if(timeQuestion||reasonQuestion||personQuestion||mannerQuestion){
  if(timeQuestion&&/\bvakantie\b/.test(q)&&vacation)return 'Dat weet ik niet meer precies. Ik weet wel dat '+vacation.replace(/^Ik was op vakantie in (.+?)[.!?]?$/i,'ik in $1 op vakantie was.');
  return timeQuestion?'Dat weet ik niet meer precies. Het tijdstip staat niet duidelijk in deze herinnering.':reasonQuestion?'De reden kan ik niet betrouwbaar uit deze herinnering halen.':personQuestion?'Ik kan niet met zekerheid zeggen wie je bedoelt op basis van deze herinnering.':'Dat kan ik niet betrouwbaar uitleggen op basis van deze herinnering.';
 }
-if(next){const i=lines.findIndex((s,i)=>i>position&&/\b(daarna|vervolgens)\b/i.test(s));if(i<0)return 'Over wat er daarna gebeurde is niets meer vastgelegd.';position=i;return lines[i];}
-if(rule){const i=lines.findIndex(s=>rule[1].test(s));if(i<0)return 'Daarover is helaas niets meer opgeslagen.';position=i;return lines[i];}
+if(next){const i=lines.findIndex((s,i)=>i>position&&/\b(daarna|vervolgens)\b/i.test(s));if(i<0)return 'Dat weet ik eerlijk gezegd niet meer.';position=i;return lines[i];}
+if(rule){const i=lines.findIndex(s=>rule[1].test(s));if(i<0)return 'Dat weet ik eerlijk gezegd niet meer.';position=i;return lines[i];}
 position=-1;return active.text;
 }
 ask.onclick=()=>{const q=question.value.trim();reply.textContent=answer(question.value);if(q)lastDialogueAnswer=reply.textContent;window.fy45Source?.(q,reply.textContent);if(q)window.fy44Record?.(q,reply.textContent);};
@@ -2367,7 +2383,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.2.1 · Natural Dialogue Fix';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.2.2 · Natural Follow-up Fix';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
