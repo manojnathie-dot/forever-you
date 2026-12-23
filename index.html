@@ -1761,7 +1761,8 @@ function clarificationOptions(){
 function resetSession(){pendingClarification=null;reset();visited=[];firstVisited=[];window.fy461Last=null;window.fy50Opened?.clear();}
 // V5.5: conservative whole-question paraphrases; retain explicit topic words.
 function naturalQuestion(raw){
- const q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ');
+ const corrected=raw.replace(/\b(?:waneer|waner|wanneer)\b/gi,'wanneer');
+ const q=norm(corrected.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ');
  const variants=[
  [/^(?:en )?(?:wat was (?:je|jouw|het) cadeau(?:tje)?|welk cadeau(?:tje)? (?:heb|had) (?:je|jij) (?:toen )?gekregen|wat (?:heb|had) (?:je|jij) gekregen|wat kreeg (?:je|jij) (?:als cadeau|voor cadeau)|wat (?:ontving|kreeg) (?:je|jij))$/, 'wat kreeg je toen'],
  [/^(?:en )?(?:waar vond (?:dat|het) plaats|op welke locatie was dat|waar ben (?:je|jij) geweest|waar speelde dat zich af)$/, 'waar was dat'],
@@ -1769,7 +1770,7 @@ function naturalQuestion(raw){
  [/^(?:en )?(?:welke (?:activiteit(?:en)?|bezigheid|bezigheden) (?:heb|had) (?:je|jij|jullie) (?:(?:daar|toen) )?gedaan|wat voor activiteiten? (?:deed|deden) (?:je|jij|jullie)(?: (?:daar|toen))?|waar hield (?:je|jij) je (?:daar|toen) mee bezig)$/, 'wat deed je daar'],
  [/^(?:en )?(?:wat kwam er daarna|wat volgde daarop|hoe liep dat verder|wat gebeurde er vervolgens)$/, 'wat deed je daarna']
  ];
- return variants.find(([re])=>re.test(q))?.[1]||raw;
+ return variants.find(([re])=>re.test(q))?.[1]||corrected;
 }
 function answer(raw){
 const clean=norm(raw.trim()).replace(/[!?.,]+$/g,'').trim();
@@ -2295,7 +2296,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V5.7.2 · Smart Question Understanding';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V5.7.3 · Answer Priority Fix';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
