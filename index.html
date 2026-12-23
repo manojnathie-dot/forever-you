@@ -1829,6 +1829,19 @@ if(recall){const term=recall[1];const generic=/^(?:(?:de|onze|mijn|jouw) )?(?:vo
 const social=[[/^(?:oh |o |ja |nou )?(?:wat (?:heel )?leuk|dat is (?:heel )?leuk|dat klinkt leuk|wat mooi|dat is mooi|wat fijn|heel leuk|geweldig|fantastisch|super|tof|leuk|mooi|fijn|bijzonder|wat bijzonder)$/, 'positive'],[/^(?:heel erg bedankt|hartelijk bedankt|bedankt|dank je|dankjewel|dank je wel|thanks)$/, 'thanks'],[/^(?:ha(?:ha)+|wat grappig|grappig|dat is grappig|daar moet ik om lachen)$/, 'funny'],[/^(?:dat is serieus|wat ernstig|dat klinkt ernstig)$/, 'serious']];
 if(/^(?:ok|oke|oké|aha|duidelijk|ik begrijp het|ik snap het|goed om te weten|interessant|dat begrijp ik)$/.test(q)){window.fy46Selected=window.fy461Last||null;return 'Prima. Je kunt gerust verder vragen.';}
 if(/^(?:kun je dat herhalen|herhaal dat|wat zei je net|zeg dat nog eens)$/.test(q)){window.fy46Selected=window.fy461Last||null;return lastDialogueAnswer||'Er is nog geen eerder antwoord in dit gesprek.';}
+// V5.8.1: acknowledge interest without changing the current memory.
+if(/^(?:(?:oh|o|nou) )?(?:wat interessant|heel interessant|dat is interessant|dat klinkt interessant|wat boeiend|heel boeiend)$/.test(q)){
+ window.fy46Selected=window.fy461Last||null;
+ return active&&data.includes(active)?'Wil je nog iets meer weten over deze herinnering?':topicContext?'Wil je nog iets over dit onderwerp weten?':'Over welke herinnering wil je iets weten?';
+}
+// Expand only the active stored memory; never invent additional details.
+if(/^(?:vertel (?:me |mij )?(?:eens )?(?:wat |iets )?meer(?: daarover)?|vertel (?:eens )?verder|vertel daar eens (?:wat )?meer over|kun je (?:me )?(?:wat )?meer vertellen)$/.test(q)&&!topicContext){
+ if(!active||!data.includes(active))return 'Over welke herinnering wil je meer weten?';
+ const parts=active.text.match(/[^.!?\n]+[.!?]?/g)?.map(x=>x.trim()).filter(Boolean)||[];
+ const remaining=parts.slice(Math.max(0,position+1));
+ if(!remaining.length)return 'Er zijn geen verdere details opgeslagen bij deze herinnering.';
+ position=parts.length-1;return remaining.join(' ');
+}
 const socialMatch=social.find(([re])=>re.test(q));
 if(socialMatch){window.fy46Selected=window.fy461Last||null;return react(socialMatch[1]);}
 q=q.replace(/^(?:kun je (?:me )?vertellen|zou je (?:me )?kunnen vertellen) (?:over|iets over) /,'vertel over ').replace(/^waar (?:gebeurde|was|vond) (?:dat|het) (?:plaats)?\s*$/,'waar was dat').replace(/^wat (?:heb|heeft) (?:je|jij) (?:toen|daar) gekregen$/,'wat kreeg je daar').replace(/^wat (?:gingen|ging) (?:jullie|je|jij|we) daarna doen$/,'wat deed je daarna');
@@ -1859,7 +1872,7 @@ const topics=[
  ['Herinneringen',/\b(jeugdherinnering\w*)\b/]
 ];
 const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){return {};}};
-const follow=/^(vertel (me )?(meer|verder)( daarover)?|nog iets|heb je nog (iets|een voorbeeld)|kun je daar meer over vertellen|en verder|wat nog meer|heb je nog meer|vertel daar eens meer over|kun je meer vertellen|kun je daar iets meer over vertellen|vertel me daar meer over|wat bedoel je daarmee|heb je nog een verhaal|nog een voorbeeld|is er nog iets|en wat nog meer)$/.test(q);
+const follow=/^(vertel (me |mij )?(eens )?(wat |iets )?(meer|verder)( daarover)?|nog iets|heb je nog (iets|een voorbeeld)|kun je daar meer over vertellen|en verder|wat nog meer|heb je nog meer|vertel daar eens meer over|kun je meer vertellen|kun je daar iets meer over vertellen|vertel me daar meer over|wat bedoel je daarmee|heb je nog een verhaal|nog een voorbeeld|is er nog iets|en wat nog meer)$/.test(q);
 const topic=topics.find(([name,re])=>re.test(q)) || (follow && topicContext ? topics.find(([name])=>name===topicContext.name) : null);
 if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(q)){
  const [name,re]=topic, profile=read('fyTraining27'), training=read('fyTraining34');
@@ -2284,7 +2297,7 @@ for(const [i,row] of videos.entries()){
  const b=document.createElement('button');b.type='button';const buttonLabel='▶ Bekijk bijbehorende video'+(videos.length>1?' '+(i+1):'');b.textContent=buttonLabel;b.dataset.label=buttonLabel;const note=document.createElement('p');note.className='note';note.textContent=(row.id===x.id?'Video bij dit antwoord.':'Afzonderlijke video bij dezelfde interviewvraag.')+' Fictieve testvideo; inhoud niet automatisch geanalyseerd.';panel.append(note,b);
  b.onclick=()=>{const wasOpen=b.dataset.open==='1';closeVideo();panel.querySelectorAll('button').forEach(k=>{k.dataset.open='0';k.textContent=k.dataset.label;});if(wasOpen)return;const current=(window.fy38InterviewTexts||[]).find(r=>r.id===row.id);if(!(current?.video instanceof Blob)){note.textContent='Deze video is niet meer beschikbaar.';b.disabled=true;return;}window.speechSynthesis?.cancel();const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.style.width='100%';url=URL.createObjectURL(current.video);v.src=url;v.addEventListener('error',()=>{note.textContent='Deze video kan niet worden afgespeeld op dit apparaat.';});b.after(v);window.fy50Opened.add(row.id);b.dataset.open='1';b.textContent='Sluit herinneringsvideo';};
 }}
-window.fy45Source=(q,a)=>{const x=q?window.fy46Selected:null;const reaction=/^(wat leuk|leuk|wat mooi|mooi|bedankt|dank je|dankjewel|haha|wat grappig|geweldig|super)[!.? ]*$/i.test(q);if(!x&&reaction){display(window.fy461Last);return;}if(group(x)!==group(window.fy461Last))window.fy50Opened.clear();window.fy461Last=x;display(x);};
+window.fy45Source=(q,a)=>{const x=q?window.fy46Selected:null;const reaction=/^(wat interessant|heel interessant|dat is interessant|dat klinkt interessant|wat boeiend|heel boeiend|wat leuk|leuk|wat mooi|mooi|bedankt|dank je|dankjewel|haha|wat grappig|geweldig|super)[!.? ]*$/i.test(q);if(!x&&reaction){display(window.fy461Last);return;}if(group(x)!==group(window.fy461Last))window.fy50Opened.clear();window.fy461Last=x;display(x);};
 window.fy461RestoreSource=item=>{window.fy50Opened.clear();window.fy50OnlyNew=false;const x=item?.source||null;window.fy461Last=x;display(x);};
 window.fy461Refresh=()=>{if(screen.classList.contains('active')&&shown)display(shown);};
 new MutationObserver(()=>{if(!screen.classList.contains('active'))clear();}).observe(screen,{attributes:true,attributeFilter:['class']});
@@ -2305,7 +2318,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V5.8 · Natural Dialogue';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V5.8.1 · Natural Dialogue Fix';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
