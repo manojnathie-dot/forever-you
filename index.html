@@ -1977,20 +1977,23 @@ const mannerQuestion=/^hoe\b/.test(q)&&!/^hoe oud\b/.test(q);
 q=q.replace(/\bjarig\b/g,'verjaardag');
 const memories=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
 if(active&&!memories.includes(active))reset();
-// V6.2.2: resolve explicit chronological references within the active memory.
-const afterEvent=q.match(/^(?:en )?wat (?:deed|deden) (?:je|jij|jullie|we|wij) na (.+)$/);
-if(afterEvent&&active&&!clarified){
- const terms=words(afterEvent[1]);
- const stem=w=>w.replace(/(?:en|e)$/,'');
+// V6.2.3: parse temporal intent before ordinary gift/activity matching.
+const afterEvent=q.match(/^(?:en )?(?:wat (?:deed|deden) (?:je|jij|jullie|we|wij)|wat (?:gebeurde|kwam)(?: er)?|hoe ging (?:het|dat) verder) (?:nadat|na) (.+)$/);
+if(afterEvent&&!clarified){
+ if(!active)return 'Welke herinnering bedoel je?';
+ const canonical=w=>{
+  const groups=[['krijg','krijgen','kreeg','kregen','gekregen','ontvangen','ontving'],['zwem','zwemt','zwom','zwommen','zwemmen','gezwommen'],['eet','eten','at','aten','gegeten'],['fiets','fietsen'],['ijs','ijsje','ijsjes']];
+  return groups.find(g=>g.includes(w))?.[0]||w.replace(/(?:en|e)$/,'');
+ };
+ const tokens=t=>[...new Set((norm(t).match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1&&(!stop.has(w)||/^(kreeg|krijg|gekregen|at|aten|gegeten|ontving|ontvangen)$/.test(w))).map(canonical))];
+ const terms=tokens(afterEvent[1]);
  const parts=memoryLines(active);
- const matches=parts.map((line,i)=>({line,i})).filter(({line})=>terms.length&&terms.every(t=>words(line).some(w=>stem(w)===stem(t))));
+ const matches=parts.map((line,i)=>({line,i})).filter(({line})=>terms.length&&terms.every(t=>tokens(line).includes(t)));
+ if(matches.length>1)return 'Welk moment bedoel je precies?';
  if(matches.length===1){
   const i=matches[0].i;
-  if(i===parts.length-1)return 'Dat weet ik eerlijk gezegd niet meer.';
-  if(/^(?:daarna|vervolgens|toen)\b/i.test(parts[i+1])){position=i+1;return parts[i+1];}
-  return 'Dat weet ik eerlijk gezegd niet meer.';
+  if(i+1<parts.length&&/^(?:daarna|vervolgens|toen)\b/i.test(parts[i+1])){position=i+1;return parts[i+1];}
  }
- if(matches.length>1)return 'Welk moment bedoel je precies?';
  return 'Dat weet ik eerlijk gezegd niet meer.';
 }
 const keys=[...new Set(words(q))];
@@ -2383,7 +2386,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.2.2 · Natural Follow-up Fix';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.2.3 · Smart Event Sequence';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
