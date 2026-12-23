@@ -1711,8 +1711,8 @@ const ask=document.getElementById('memoryAsk');
 const question=document.getElementById('memoryQuestion');
 const reply=document.getElementById('demoReply');
 let active=null, position=-1, topicContext=null;
-let visited=[];
-function remember(m){if(m){visited=visited.filter(x=>x!==m);visited.push(m);if(visited.length>20)visited.shift();}}
+let visited=[], firstVisited=[];
+function remember(m){if(m){if(!firstVisited.includes(m))firstVisited.push(m);if(visited.at(-1)!==m){visited.push(m);if(visited.length>100)visited.shift();}}}
 const personalityKey='fyPersonality26';
 const styleField=document.createElement('select');
 styleField.id='fyPersonality';
@@ -1758,7 +1758,7 @@ function clarificationOptions(){
  const labels=[...new Set(data.filter(m=>m.type==='moments'&&typeof m.text==='string').map(m=>m.text.split(/[.!?\n]/)[0].trim()).filter(Boolean))].slice(0,4);
  return labels.length?' Bijvoorbeeld: '+labels.map(x=>x.replace(/\s*\/\s*/g,', ').trim()).join('. ')+'.':'';
 }
-function resetSession(){pendingClarification=null;reset();visited=[];window.fy461Last=null;window.fy50Opened?.clear();}
+function resetSession(){pendingClarification=null;reset();visited=[];firstVisited=[];window.fy461Last=null;window.fy50Opened?.clear();}
 // V5.5: conservative whole-question paraphrases; retain explicit topic words.
 function naturalQuestion(raw){
  const q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ');
@@ -1804,8 +1804,21 @@ window.fy46Selected=null;
 window.fy50OnlyNew=false;
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ').trim();
 if(!q)return 'Typ eerst een vraag.';
-const recall=q.match(/^(?:ga terug naar|terug naar|vertel opnieuw over|vertel nog eens over) (.+)$/);
-if(recall){const term=recall[1];const valid=visited.filter(m=>data.includes(m));const generic=/^(?:de )?(?:vorige|eerste|laatste) herinnering$/.test(term);let found;if(generic){found=term.includes('eerste')?valid[0]:term.includes('vorige')?valid.filter(m=>m!==active).at(-1):valid.at(-1);}else{const k=words(term);const matches=valid.map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);if(matches.length&&matches[0].n!==matches[1]?.n)found=matches[0].m;}if(!found)return 'Welke eerdere herinnering bedoel je?';reset();active=found;remember(found);return found.text;}
+// V5.6: chronological conversation references, restricted to discussed memories.
+const valid=visited.filter(m=>data.includes(m));
+const unique=[...new Set(valid)];
+const first=firstVisited.filter(m=>data.includes(m));
+if(/^(?:welke herinneringen hebben we besproken|waar hebben we het over gehad|over welke herinneringen hebben we gepraat)$/.test(q)){
+ return first.length?'We hebben deze herinneringen besproken: '+first.map(m=>m.text.split(/[.!?\n]/)[0].trim()).join('. ')+'.':'We hebben nog geen levensmomenten besproken.';
+}
+const recall=q.match(/^(?:(?:even )?(?:ga )?terug naar|vertel opnieuw over|vertel nog eens over|vertel nog eens de|wat was) (.+)$/);
+if(recall){const term=recall[1];const generic=/^(?:de )?(?:vorige|eerste|tweede|derde|laatste|laatst besproken|eerder besproken) herinnering$/.test(term);let found;
+ if(generic){if(term.includes('eerste'))found=first[0];else if(term.includes('tweede'))found=first[1];else if(term.includes('derde'))found=first[2];else if(term.includes('vorige'))found=valid.filter(m=>m!==active).at(-1);else if(term.includes('eerder besproken')){const earlier=unique.filter(m=>m!==active);if(earlier.length===1)found=earlier[0];}else found=valid.at(-1);}
+ else {const k=words(term);const matches=unique.map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);if(matches.length&&matches[0].n!==matches[1]?.n)found=matches[0].m;}
+ if(found){reset();active=found;remember(found);return found.text;}
+ if(generic||/^(?:ga terug naar|terug naar|vertel opnieuw over|vertel nog eens over)/.test(q))return 'Welke eerdere herinnering bedoel je?';
+}
+
 const social=[[/^(?:oh |o |ja |nou )?(?:wat (?:heel )?leuk|dat is (?:heel )?leuk|dat klinkt leuk|wat mooi|dat is mooi|wat fijn|heel leuk|geweldig|fantastisch|super|tof|leuk|mooi|fijn|bijzonder|wat bijzonder)$/, 'positive'],[/^(?:heel erg bedankt|hartelijk bedankt|bedankt|dank je|dankjewel|dank je wel|thanks)$/, 'thanks'],[/^(?:ha(?:ha)+|wat grappig|grappig|dat is grappig|daar moet ik om lachen)$/, 'funny'],[/^(?:dat is serieus|wat ernstig|dat klinkt ernstig)$/, 'serious']];
 const socialMatch=social.find(([re])=>re.test(q));
 if(socialMatch){window.fy46Selected=window.fy461Last||null;return react(socialMatch[1]);}
@@ -2269,7 +2282,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V5.5.1 · Memory & Recognition Fix';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V5.6 · Advanced Conversation Memory';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
