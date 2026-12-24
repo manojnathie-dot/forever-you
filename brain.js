@@ -63,8 +63,8 @@ const rules=[
 [/\b(waar|welke plaats|welk land)\b/, /\b(?:in|naar|bij|op)\s+(?:[A-Z][\p{L}-]+|(?:het|de)\s+(?:strand|camping|school|markt|station|luchthaven))\b/u],
 [/\b(wat deed|wat deden|wat heb .* gedaan|wat ging .* doen)\b/, /\b(ging|gingen|deed|deden|gezwommen|zwemmen|gespeeld|gewandeld|bezocht)\b/i]
 ];
-function reset(){active=null;position=-1;topicContext=null;}
-let pendingClarification=null;
+function reset(){active=null;position=-1;topicContext=null;pendingMoment=null;}
+let pendingClarification=null, pendingMoment=null;
 let lastDialogueAnswer="";
 function clarificationOptions(){
  const labels=[...new Set(data.filter(m=>m.type==='moments'&&typeof m.text==='string').map(m=>m.text.split(/[.!?\n]/)[0].trim()).filter(Boolean))].slice(0,4);
@@ -102,6 +102,9 @@ function answer(raw){
 function answerOriginal(raw){
 const clean=norm(raw.trim()).replace(/[!?.,]+$/g,'').trim();
 if(!clean)return 'Typ eerst een vraag.';
+const temporalCorrection=clean.match(/^(?:nee[, ]+)?ik bedoel\s+(nadat|na|voordat|voor|toen)\s+(.+)$/);
+if(temporalCorrection&&active){pendingMoment=null;return answerCore('wat deed je '+temporalCorrection[1]+' '+temporalCorrection[2]);}
+if(pendingMoment){const pending=pendingMoment;pendingMoment=null;if(active===pending.memory&&!/^(wat|waar|wie|hoe|vertel|wanneer|waarom|laat maar)\b/.test(clean)){return answerCore('wat deed je '+pending.direction+' '+clean.replace(/^(?:ik bedoel|nee[, ]+ik bedoel)\s+/,''));}}
 if(pendingClarification){
  const pending=pendingClarification;
  if(/^(laat maar|annuleer|vergeet die vraag)$/.test(clean)){pendingClarification=null;return 'Prima. Over welke herinnering wil je iets weten?';}
@@ -164,7 +167,7 @@ if(/^(?:waar hadden (?:we|wij) het (?:net|zojuist) over|waar hebben (?:we|wij) h
  return recent?'We hadden het net over deze herinnering. '+recent.text.split(/[.!?\n]/)[0].trim()+'.':'We hebben nog geen levensmomenten besproken.';
 }
 if(/^(?:welke herinneringen hebben (?:we|wij) besproken|waar hebben (?:we|wij) het over gehad|over welke herinneringen hebben (?:we|wij) gepraat|wat hebben (?:we|wij) besproken|(?:kun|kan|zou) (?:je|jij) ons gesprek (?:kort )?samenvatten(?: kunnen)?|vat ons gesprek (?:kort )?samen|waar hadden (?:we|wij) het over)$/.test(q)){
- return first.length?'We hebben deze herinneringen besproken: '+first.map(m=>m.text.split(/[.!?\n]/)[0].trim()).join('. ')+'.':'We hebben nog geen levensmomenten besproken.';
+ return first.length?'We hebben deze herinneringen besproken: '+first.map(m=>memoryLines(m).join(' ')).join(' '):'We hebben nog geen levensmomenten besproken.';
 }
 // V6.6.2: distinguish explicit favorite-detail questions from story recall.
 const favoriteDetail=q.match(/^(?:en )?(?:wat|welk(?:e)?) (?:was|is|waren|zijn) (?:je|jouw) favoriete (restaurant|hotel|strand|gerecht|drankje|winkel|activiteit|plek|kleur|muziek|liedje|film|boek)(?: (.+))?$/);
@@ -355,7 +358,7 @@ const memories=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
 if(active&&!memories.includes(active))reset();
 // V7.0.2: normalize temporal auxiliaries before matching stored events.
 const afterEvent=q.match(/^(?:en )?(?:wat (?:deed|deden) (?:je|jij|jullie|we|wij)|wat (?:ging|gingen) (?:je|jij|jullie|we|wij) doen|wat (?:gebeurde|kwam)(?: er)?|hoe ging (?:het|dat) verder) (nadat|na|voordat|voor|toen) (.+)$/);
-if(afterEvent&&!clarified){
+if(afterEvent){
  if(!active)return 'Welke herinnering bedoel je?';
  const canonical=w=>{
   const groups=[['krijg','krijgen','kreeg','kregen','gekregen','ontvangen','ontving'],['zwem','zwemt','zwom','zwommen','zwemmen','gezwommen'],['eet','eten','at','aten','gegeten'],['fiets','fietsen'],['ijs','ijsje','ijsjes']];
@@ -365,21 +368,27 @@ if(afterEvent&&!clarified){
  const tokens=t=>[...new Set((norm(t).match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1&&!temporalAux.has(w)&&(!stop.has(w)||/^(kreeg|krijg|gekregen|at|aten|gegeten|ontving|ontvangen)$/.test(w))).map(canonical))];
  const direction=/^(voor|voordat)$/.test(afterEvent[1])?-1:1;
  let event=afterEvent[2];
- if(afterEvent[1]==='toen'&&!/\b(klaar|afgelopen|gestopt|afgerond)\b/.test(event))return 'Welk moment bedoel je precies?';
- event=event.replace(/\b(?:je|jij|jullie|we|wij) uit het water (?:kwam|kwamen)\b/g,'zwemmen').replace(/\b(?:klaar|afgelopen|gestopt|afgerond)\b/g,'').replace(/\b(?:was|waren|bent|zijn|met|ging|gingen)\b/g,'');
+ if(afterEvent[1]==='toen'&&!/\b(klaar|afgelopen|gestopt|afgerond)\b/.test(event)&&!/\buit (?:het water|het zwembad|de zee) (?:kwam|kwamen)\b/.test(event)){pendingMoment={memory:active,direction:'na'};return 'Welk moment bedoel je precies?';}
+ event=event.replace(/\b(?:je|jij|jullie|we|wij) uit (?:het water|het zwembad|de zee) (?:kwam|kwamen)\b/g,'zwemmen').replace(/\b(?:klaar|afgelopen|gestopt|afgerond)\b/g,'').replace(/\b(?:was|waren|bent|zijn|met|ging|gingen)\b/g,'');
  // Gift references require explicit gift or birthday context; do not infer a gift from arbitrary receipt.
  const giftReference=/\b(?:cadeau(?:tje)?|geschenk|presentje)\b/.test(event);
  if(giftReference&&!/\b(?:verjaardag|cadeau(?:tje)?|geschenk|presentje)\b/i.test(active.text))return 'Dat weet ik eerlijk gezegd niet meer.';
  const terms=tokens(event);
  const parts=memoryLines(active);
  const matches=parts.map((line,i)=>({line,i})).filter(({line})=>terms.length&&terms.every(t=>tokens(line).includes(t)));
- if(matches.length>1)return 'Welk moment bedoel je precies?';
+ if(matches.length>1){pendingMoment={memory:active,direction:direction===1?'na':'voor'};return 'Welk moment bedoel je precies?';}
  if(matches.length===1){
   const i=matches[0].i;
   if(direction===1&&i+1<parts.length&&/^(?:daarna|vervolgens|toen)\b/i.test(parts[i+1])){position=i+1;return parts[i+1];}
   if(direction===-1&&i>0&&/^(?:daarna|vervolgens|toen)\b/i.test(parts[i])){position=i-1;return parts[i-1];}
  }
  return 'Dat weet ik eerlijk gezegd niet meer.';
+}
+// Attribute questions require explicit evidence, not merely a matching topic.
+if(active&&/^(?:en )?(?:welke smaak|wat voor smaak|welke kleur|wat voor kleur)\b/.test(q)){
+ const attribute=/smaak/.test(q)?'smaak':'kleur';
+ const evidence=memoryLines(active).filter(line=>new RegExp('\\b'+attribute+'\\b','i').test(line)&&/\b(was|had|smaakte|kleurde)\b/i.test(line));
+ return evidence.length===1?evidence[0]:'Dat zou ik zo even niet weten.';
 }
 const keys=[...new Set(words(q))];
 const contextOnly=/^(?:wat (?:deed|deden|kreeg|krijg|at|aten) (?:je|jij|jullie|we|wij) (?:daar|toen|daarna|vervolgens)|waar (?:was|waren) (?:dat|je|jij|jullie|we|wij)(?: (?:toen|daar))?|met wie (?:was|waren|ging|gingen) (?:je|jij|jullie|we|wij)(?: (?:daar|toen))?|wat heb (?:je|jij) (?:daar|toen) gedaan)$/.test(q);
