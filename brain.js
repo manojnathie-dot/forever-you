@@ -332,7 +332,7 @@ q=q.replace(/\bjarig\b/g,'verjaardag');
 const memories=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
 if(active&&!memories.includes(active))reset();
 // V6.2.3: parse temporal intent before ordinary gift/activity matching.
-const afterEvent=q.match(/^(?:en )?(?:wat (?:deed|deden) (?:je|jij|jullie|we|wij)|wat (?:gebeurde|kwam)(?: er)?|hoe ging (?:het|dat) verder) (?:nadat|na) (.+)$/);
+const afterEvent=q.match(/^(?:en )?(?:wat (?:deed|deden) (?:je|jij|jullie|we|wij)|wat (?:ging|gingen) (?:je|jij|jullie|we|wij) doen|wat (?:gebeurde|kwam)(?: er)?|hoe ging (?:het|dat) verder) (nadat|na|voordat|voor|toen) (.+)$/);
 if(afterEvent&&!clarified){
  if(!active)return 'Welke herinnering bedoel je?';
  const canonical=w=>{
@@ -340,13 +340,18 @@ if(afterEvent&&!clarified){
   return groups.find(g=>g.includes(w))?.[0]||w.replace(/(?:en|e)$/,'');
  };
  const tokens=t=>[...new Set((norm(t).match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1&&(!stop.has(w)||/^(kreeg|krijg|gekregen|at|aten|gegeten|ontving|ontvangen)$/.test(w))).map(canonical))];
- const terms=tokens(afterEvent[1]);
+ const direction=/^(voor|voordat)$/.test(afterEvent[1])?-1:1;
+ let event=afterEvent[2];
+ if(afterEvent[1]==='toen'&&!/\b(klaar|afgelopen|gestopt|afgerond)\b/.test(event))return 'Welk moment bedoel je precies?';
+ event=event.replace(/\b(?:je|jij|jullie|we|wij) uit het water (?:kwam|kwamen)\b/g,'zwemmen').replace(/\b(?:klaar|afgelopen|gestopt|afgerond)\b/g,'').replace(/\b(?:was|waren|bent|zijn|met|ging|gingen)\b/g,'');
+ const terms=tokens(event);
  const parts=memoryLines(active);
  const matches=parts.map((line,i)=>({line,i})).filter(({line})=>terms.length&&terms.every(t=>tokens(line).includes(t)));
  if(matches.length>1)return 'Welk moment bedoel je precies?';
  if(matches.length===1){
   const i=matches[0].i;
-  if(i+1<parts.length&&/^(?:daarna|vervolgens|toen)\b/i.test(parts[i+1])){position=i+1;return parts[i+1];}
+  if(direction===1&&i+1<parts.length&&/^(?:daarna|vervolgens|toen)\b/i.test(parts[i+1])){position=i+1;return parts[i+1];}
+  if(direction===-1&&i>0&&/^(?:daarna|vervolgens|toen)\b/i.test(parts[i])){position=i-1;return parts[i-1];}
  }
  return 'Dat weet ik eerlijk gezegd niet meer.';
 }
