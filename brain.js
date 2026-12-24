@@ -331,7 +331,7 @@ const mannerQuestion=/^hoe\b/.test(q)&&!/^hoe oud\b/.test(q);
 q=q.replace(/\bjarig\b/g,'verjaardag');
 const memories=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
 if(active&&!memories.includes(active))reset();
-// V6.2.3: parse temporal intent before ordinary gift/activity matching.
+// V7.0.2: normalize temporal auxiliaries before matching stored events.
 const afterEvent=q.match(/^(?:en )?(?:wat (?:deed|deden) (?:je|jij|jullie|we|wij)|wat (?:ging|gingen) (?:je|jij|jullie|we|wij) doen|wat (?:gebeurde|kwam)(?: er)?|hoe ging (?:het|dat) verder) (nadat|na|voordat|voor|toen) (.+)$/);
 if(afterEvent&&!clarified){
  if(!active)return 'Welke herinnering bedoel je?';
@@ -339,11 +339,15 @@ if(afterEvent&&!clarified){
   const groups=[['krijg','krijgen','kreeg','kregen','gekregen','ontvangen','ontving'],['zwem','zwemt','zwom','zwommen','zwemmen','gezwommen'],['eet','eten','at','aten','gegeten'],['fiets','fietsen'],['ijs','ijsje','ijsjes']];
   return groups.find(g=>g.includes(w))?.[0]||w.replace(/(?:en|e)$/,'');
  };
- const tokens=t=>[...new Set((norm(t).match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1&&(!stop.has(w)||/^(kreeg|krijg|gekregen|at|aten|gegeten|ontving|ontvangen)$/.test(w))).map(canonical))];
+ const temporalAux=new Set(['had','hadden','hebt','hebben','heeft','ben','bent','zijn','geweest','jouw','mijn','ons','onze','hun','uw']);
+ const tokens=t=>[...new Set((norm(t).match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1&&!temporalAux.has(w)&&(!stop.has(w)||/^(kreeg|krijg|gekregen|at|aten|gegeten|ontving|ontvangen)$/.test(w))).map(canonical))];
  const direction=/^(voor|voordat)$/.test(afterEvent[1])?-1:1;
  let event=afterEvent[2];
  if(afterEvent[1]==='toen'&&!/\b(klaar|afgelopen|gestopt|afgerond)\b/.test(event))return 'Welk moment bedoel je precies?';
  event=event.replace(/\b(?:je|jij|jullie|we|wij) uit het water (?:kwam|kwamen)\b/g,'zwemmen').replace(/\b(?:klaar|afgelopen|gestopt|afgerond)\b/g,'').replace(/\b(?:was|waren|bent|zijn|met|ging|gingen)\b/g,'');
+ // Gift references require explicit gift or birthday context; do not infer a gift from arbitrary receipt.
+ const giftReference=/\b(?:cadeau(?:tje)?|geschenk|presentje)\b/.test(event);
+ if(giftReference&&!/\b(?:verjaardag|cadeau(?:tje)?|geschenk|presentje)\b/i.test(active.text))return 'Dat weet ik eerlijk gezegd niet meer.';
  const terms=tokens(event);
  const parts=memoryLines(active);
  const matches=parts.map((line,i)=>({line,i})).filter(({line})=>terms.length&&terms.every(t=>tokens(line).includes(t)));
