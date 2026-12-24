@@ -369,7 +369,6 @@ if(/^(?:en )?(?:daarvoor|wat (?:deed|deden) (?:je|jij|jullie|we|wij) daarvoor|wa
 // V7.0.2: normalize temporal auxiliaries before matching stored events.
 const afterEvent=q.match(/^(?:en )?(?:wat (?:deed|deden) (?:je|jij|jullie|we|wij)|wat (?:ging|gingen) (?:je|jij|jullie|we|wij) doen|wat (?:gebeurde|kwam)(?: er)?|hoe ging (?:het|dat) verder) (nadat|na|voordat|voor|toen) (.+)$/);
 if(afterEvent){
- if(!active)return 'Welke herinnering bedoel je?';
  const canonical=w=>{
   const groups=[['krijg','krijgen','kreeg','kregen','gekregen','ontvangen','ontving'],['zwem','zwemt','zwom','zwommen','zwemmen','gezwommen'],['eet','eten','at','aten','gegeten'],['fiets','fietsen'],['ijs','ijsje','ijsjes']];
   return groups.find(g=>g.includes(w))?.[0]||w.replace(/(?:en|e)$/,'');
@@ -378,14 +377,22 @@ if(afterEvent){
  const tokens=t=>[...new Set((norm(t).match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1&&!temporalAux.has(w)&&(!stop.has(w)||/^(kreeg|krijg|gekregen|at|aten|gegeten|ontving|ontvangen)$/.test(w))).map(canonical))];
  const direction=/^(voor|voordat)$/.test(afterEvent[1])?-1:1;
  let event=afterEvent[2];
- if(afterEvent[1]==='toen'&&!/\b(klaar|afgelopen|gestopt|afgerond)\b/.test(event)&&!/\buit (?:het water|het zwembad|de zee) (?:kwam|kwamen)\b/.test(event)){pendingMoment={memory:active,direction:'na'};return 'Welk moment bedoel je precies?';}
+ if(afterEvent[1]==='toen'&&!/\b(klaar|afgelopen|gestopt|afgerond)\b/.test(event)&&!/\buit (?:het water|het zwembad|de zee) (?:kwam|kwamen)\b/.test(event)){if(active)pendingMoment={memory:active,direction:'na'};return 'Welk moment bedoel je precies?';}
  event=event.replace(/\b(?:je|jij|jullie|we|wij) uit (?:het water|het zwembad|de zee) (?:kwam|kwamen)\b/g,'zwemmen').replace(/\b(?:klaar|afgelopen|gestopt|afgerond)\b/g,'').replace(/\b(?:was|waren|bent|zijn|met|ging|gingen)\b/g,'');
  // Gift references require explicit gift or birthday context; do not infer a gift from arbitrary receipt.
  const giftReference=/\b(?:cadeau(?:tje)?|geschenk|presentje)\b/.test(event);
- if(giftReference&&!/\b(?:verjaardag|cadeau(?:tje)?|geschenk|presentje)\b/i.test(active.text))return 'Dat weet ik eerlijk gezegd niet meer.';
  const terms=tokens(event);
+ const eligible=m=>!giftReference||/\b(?:verjaardag|cadeau(?:tje)?|geschenk|presentje)\b/i.test(m.text);
+ const locate=m=>eligible(m)?memoryLines(m).map((line,i)=>({line,i})).filter(({line})=>terms.length&&terms.every(t=>tokens(line).includes(t))):[];
+ // Prefer current context; switch only when another memory uniquely contains the event.
+ let matches=active?locate(active):[];
+ if(!matches.length){
+  const candidates=memories.filter(m=>m!==active).map(m=>({m,hits:locate(m)})).filter(x=>x.hits.length);
+  if(candidates.length>1)return 'Welke herinnering bedoel je precies?';
+  if(candidates.length===1){active=candidates[0].m;position=-1;topicContext=null;remember(active);matches=candidates[0].hits;}
+ }
+ if(!active)return 'Welke herinnering bedoel je?';
  const parts=memoryLines(active);
- const matches=parts.map((line,i)=>({line,i})).filter(({line})=>terms.length&&terms.every(t=>tokens(line).includes(t)));
  if(matches.length>1){pendingMoment={memory:active,direction:direction===1?'na':'voor'};return 'Welk moment bedoel je precies?';}
  if(matches.length===1){
   const i=matches[0].i;
