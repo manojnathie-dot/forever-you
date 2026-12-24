@@ -1895,6 +1895,14 @@ if(/^(?:(?:oh|o|ah) )?(?:wat jammer|heel jammer|dat is jammer|dat klinkt verdrie
  window.fy46Selected=window.fy461Last||null;
  return 'Dat begrijp ik. Wil je nog iets over deze herinnering weten?';
 }
+// V6.3.2: bounded recognition of longer declarative reactions.
+const statement=q.replace(/^(?:oh|o|ah|nou|ja)[, ]+/, '');
+const mixed=/[?;]|\b(?:maar|en)\s+(?:wat|waar|wie|hoe|wanneer|waarom|kun|heb|vertel)\b/i.test(raw);
+if(!mixed){
+ const sad=/^(?:wat (?:jammer|vervelend|verdrietig)|(?:dat|het) is (?:heel |erg |echt )?(?:jammer|vervelend|verdrietig)|dat klinkt (?:heel |erg |echt )?(?:verdrietig|vervelend))(?:\s+(?:dat|voor|om|zeg)\b.*)?$/.test(statement);
+ const positive=/^(?:dat klinkt(?: als)?|dat is|wat)\s+(?:(?:een|heel|hele|erg|echt|ontzettend|enorm|zo|super)\s+)*(?:mooie?|leuke?|gezellige?|fijne?|geweldige?|fantastische?|bijzondere?)(?:\s+(?:vakantie|herinnering|ervaring|dag|tijd|verhaal|moment|verjaardag|gebeurtenis|dat|zeg)\b.*)?$/.test(statement);
+ if(sad||positive){window.fy46Selected=window.fy461Last||null;return sad?'Dat begrijp ik. Wil je nog iets over deze herinnering weten?':react('positive');}
+}
 const socialMatch=social.find(([re])=>re.test(q));
 if(socialMatch){window.fy46Selected=window.fy461Last||null;return react(socialMatch[1]);}
 q=q.replace(/^(?:kun je (?:me )?vertellen|zou je (?:me )?kunnen vertellen) (?:over|iets over) /,'vertel over ').replace(/^waar (?:gebeurde|was|vond) (?:dat|het) (?:plaats)?\s*$/,'waar was dat').replace(/^wat (?:heb|heeft) (?:je|jij) (?:toen|daar) gekregen$/,'wat kreeg je daar').replace(/^wat (?:gingen|ging) (?:jullie|je|jij|we) daarna doen$/,'wat deed je daarna');
@@ -2124,7 +2132,7 @@ refresh();load();document.querySelector('footer').textContent='Forever You · V2
  const panel=document.createElement('div');panel.className='entry';
  panel.innerHTML='<p class="note">Gezichtsuitdrukking testen (demo)</p><select aria-label="Gezichtsuitdrukking"><option value="auto">Automatisch</option><option value="neutral">Neutraal</option><option value="happy">Vrolijk</option><option value="serious">Serieus</option><option value="kind">Meelevend</option></select><p class="note" role="status"></p>';
  reply.after(panel);const field=panel.querySelector('select'),status=panel.querySelector('[role=status]');
- function update(){let mood=field.value;const t=(document.getElementById('memoryQuestion').value+' '+reply.textContent).toLowerCase();if(mood==='auto'){mood=/\b(verdrietig|moeilijk|jammer|verdriet)\b/.test(t)?'kind':/\b(serieus|belangrijk)\b/.test(t)?'serious':/\b(leuk|grappig|haha|geweldig|fijn|vrolijk)\b/.test(t)?'happy':'neutral';}head.dataset.emotion=mood;status.textContent='Uitdrukking: '+({neutral:'Neutraal',happy:'Vrolijk',serious:'Serieus',kind:'Meelevend'})[mood];}
+ function update(){let mood=field.value;const t=(document.getElementById('memoryQuestion').value+' '+reply.textContent).toLowerCase();if(mood==='auto'){mood=/\b(verdrietig|moeilijk|jammer|verdriet)\b/.test(t)?'kind':/\b(serieus|belangrijk)\b/.test(t)?'serious':/\b(leuk|leuke|grappig|haha|geweldig|geweldige|fijn|fijne|vrolijk|gezellig|gezellige|mooi|mooie|fantastisch|fantastische)\b/.test(t)?'happy':'neutral';}head.dataset.emotion=mood;status.textContent='Uitdrukking: '+({neutral:'Neutraal',happy:'Vrolijk',serious:'Serieus',kind:'Meelevend'})[mood];}
  field.addEventListener('change',update);new MutationObserver(update).observe(reply,{childList:true,characterData:true,subtree:true});update();
  document.querySelector('footer').textContent='Forever You · V3.0 · Personality & Memory Integration';
 })();
@@ -2390,7 +2398,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.3.1 · Natural Response Fix';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.3.2 · Emotional Context';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
