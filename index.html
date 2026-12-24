@@ -1856,13 +1856,13 @@ if(recall){const term=recall[1];const generic=/^(?:(?:de|onze|mijn|jouw) )?(?:vo
  if(generic||/^(?:ga terug naar|terug naar|vertel opnieuw over|vertel nog eens over)/.test(q))return 'Welke eerdere herinnering bedoel je?';
 }
 
-const social=[[/^(?:oh |o |ja |nou )?(?:wat (?:heel )?leuk|dat is (?:heel )?leuk|dat klinkt leuk|wat mooi|dat is mooi|wat fijn|heel leuk|geweldig|fantastisch|super|tof|leuk|mooi|fijn|bijzonder|wat bijzonder)$/, 'positive'],[/^(?:heel erg bedankt|hartelijk bedankt|bedankt|dank je|dankjewel|dank je wel|thanks)$/, 'thanks'],[/^(?:ha(?:ha)+|wat grappig|grappig|dat is grappig|daar moet ik om lachen)$/, 'funny'],[/^(?:dat is serieus|wat ernstig|dat klinkt ernstig)$/, 'serious']];
+const social=[[/^(?:oh |o |ja |nou )?(?:wat (?:(?:heel|ontzettend|erg|enorm|super) )?leuk|dat is (?:heel )?leuk|dat klinkt (?:(?:heel|erg|ontzettend) )?(?:leuk|gezellig|fijn|mooi)|wat gezellig|heel gezellig|wat mooi|dat is mooi|wat fijn|heel leuk|geweldig|fantastisch|super|tof|leuk|mooi|fijn|bijzonder|wat bijzonder)$/, 'positive'],[/^(?:heel erg bedankt|hartelijk bedankt|bedankt|dank je|dankjewel|dank je wel|thanks)$/, 'thanks'],[/^(?:ha(?:ha)+|wat grappig|grappig|dat is grappig|daar moet ik om lachen)$/, 'funny'],[/^(?:dat is serieus|wat ernstig|dat klinkt ernstig)$/, 'serious']];
 if(/^(?:ok|oke|oké|ok dan|oke dan|aha|ah oke|oh oke|duidelijk|helemaal duidelijk|ik begrijp het|ik snap het|goed om te weten|interessant|dat begrijp ik|ik snap het nu|ah duidelijk)$/.test(q)){window.fy46Selected=window.fy461Last||null;const n=counts.ack||0;counts.ack=n+1;return ['Prima.','Fijn dat het duidelijk is.','Goed.'][n%3];}
 if(/^(?:kun je dat herhalen|herhaal dat|wat zei je net|zeg dat nog eens)$/.test(q)){window.fy46Selected=window.fy461Last||null;return lastDialogueAnswer||'Er is nog geen eerder antwoord in dit gesprek.';}
 // V5.9: varied conversational acknowledgements, preserving topic and source.
 const informal=[
  [/^(?:echt waar|echt|serieus|meen je dat|is dat zo|oh echt|o echt|oh echt waar|o echt waar|ah echt|werkelijk|is dat echt zo)$/, 'surprise', ['Ja, dat klopt.','Inderdaad, zo staat het in de herinnering.','Ja, precies.']],
- [/^(?:wat bijzonder|heel bijzonder|dat is bijzonder|wat interessant|heel interessant|dat is interessant|dat klinkt interessant|wat boeiend|heel boeiend)$/, 'interest', ['Zal ik je er nog iets over vertellen?','Vraag gerust verder.','Wat zou je er nog over willen weten?']],
+ [/^(?:wat bijzonder|heel bijzonder|dat is bijzonder|dat klinkt bijzonder|wat interessant|heel interessant|dat is interessant|dat klinkt interessant|wat boeiend|heel boeiend)$/, 'interest', ['Zal ik je er nog iets over vertellen?','Vraag gerust verder.','Wat zou je er nog over willen weten?']],
  [/^(?:vertel gerust verder|ga verder|en toen|en daarna|wat gebeurde er daarna)$/, 'continue', []]
 ];
 const informalMatch=informal.find(([re])=>re.test(q));
@@ -1890,6 +1890,10 @@ if(/^(?:vertel (?:me |mij )?(?:eens )?(?:wat |iets )?meer(?: daarover)?|vertel (
  const remaining=parts.slice(Math.max(0,position+1));
  if(!remaining.length)return 'Meer kan ik je daar helaas niet over vertellen.';
  position=parts.length-1;return remaining.join(' ');
+}
+if(/^(?:(?:oh|o|ah) )?(?:wat jammer|heel jammer|dat is jammer|dat klinkt verdrietig|wat vervelend|dat klinkt vervelend|wat verdrietig)$/.test(q)){
+ window.fy46Selected=window.fy461Last||null;
+ return 'Dat begrijp ik. Wil je nog iets over deze herinnering weten?';
 }
 const socialMatch=social.find(([re])=>re.test(q));
 if(socialMatch){window.fy46Selected=window.fy461Last||null;return react(socialMatch[1]);}
@@ -2386,7 +2390,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.3 · Natural Conversation Intelligence';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.3.1 · Natural Response Fix';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
