@@ -1934,6 +1934,28 @@ const topics=[
 ];
 const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){return {};}};
 const follow=/^(vertel (me |mij )?(eens )?(wat |iets )?(meer|verder)( daarover)?|nog iets|heb je nog (iets|een voorbeeld)|kun je daar meer over vertellen|en verder|wat nog meer|heb je nog meer|vertel daar eens meer over|kun je meer vertellen|kun je daar iets meer over vertellen|vertel me daar meer over|wat bedoel je daarmee|heb je nog een verhaal|nog een voorbeeld|is er nog iets|en wat nog meer)$/.test(q);
+// V6.4: explicit preference evidence, before generic keyword retrieval.
+const opinion=q.match(/^(?:en )?(?:wat|welk(?:e)?) (?:vond|vind) (?:je|jij) (?:het )?(?:aller)?(?:leukste|mooiste|fijnste|beste|ergste|belangrijkste)(?: (?:aan|van|tijdens|op|bij) (.+))?$/);
+const feeling=q.match(/^(?:en )?hoe voelde(?:n)? (?:je|jij) (?:jezelf|je)?\s*(.*)$/);
+const hobby=/^(?:wat is (?:je|jouw) favoriete hobby|wat (?:doe|doet) (?:je|jij) graag in (?:je|jouw) vrije tijd|wat zijn (?:je|jouw) hobby.s)$/.test(q);
+if(opinion||feeling||hobby){
+ const clean=t=>norm(String(t||'')).replace(/[!?.,]+$/g,'').trim();
+ const evidence=[];
+ const add=(text,source,title='',id=null)=>{if(typeof text==='string'&&text.trim())evidence.push({text:text.trim(),source,title,id});};
+ const training=read('fyTraining34');
+ const questionMatches=t=>{const v=clean(t);return v===q||(hobby&&/^(?:wat is (?:een|je|jouw|de) favoriete hobby(?: van je personage)?|wat zijn (?:je|jouw) hobby.s)$/.test(v));};
+ for(const x of (training.done||[]))if(questionMatches(x.question))add(x.answer,'Opdrachten',x.question);
+ for(const x of (window.fy38InterviewTexts||[]))if(questionMatches(x.question))add(x.text,'Interviewantwoorden',x.question,x.id);
+ const contextTerm=opinion?.[1]||feeling?.[1]||'';
+ const contextual=/^(?:(?:die|deze|dat|dit|de|het|mijn|jouw) )?(?:vakantie|verjaardag|herinnering|moment|dag|gebeurtenis|daar|toen)?$/.test(contextTerm);
+ const relevant=active&&data.includes(active)&&contextual&&(!/vakantie|verjaardag/.test(contextTerm)||clean(active.text).includes(contextTerm.includes('vakantie')?'vakantie':'verjaardag'));
+ const explicit=opinion?new RegExp('^(?:ik vond|ik vind|het)\\b.*\\b'+(q.match(/(?:leukste|mooiste|fijnste|beste|ergste|belangrijkste)/)||['leukste'])[0]+'\\b|^het (?:leukste|mooiste|fijnste|beste|ergste|belangrijkste) was\\b','i'): /^(?:ik voelde me|ik voelde mij|ik was (?:blij|verdrietig|gelukkig|bang|nerveus|trots|teleurgesteld|opgelucht))\b/i;
+ if(!hobby&&relevant)for(const line of memoryLines(active))if(explicit.test(clean(line)))add(line,'Levensmomenten');
+ const distinct=[...new Set(evidence.map(x=>clean(x.text)))];
+ if(distinct.length>1)return 'Er zijn verschillende antwoorden opgeslagen. Kun je je vraag specifieker maken?';
+ if(evidence.length){window.fy46Selected=evidence[0];return evidence[0].text;}
+ return hobby?'Mijn favoriete hobby is nog niet opgeslagen.':feeling?'Hoe ik me toen voelde, staat niet in de opgeslagen herinneringen.':'Dat staat niet in mijn opgeslagen herinneringen.';
+}
 const topic=topics.find(([name,re])=>re.test(q)) || (follow && topicContext ? topics.find(([name])=>name===topicContext.name) : null);
 if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(q)){
  const [name,re]=topic, profile=read('fyTraining27'), training=read('fyTraining34');
@@ -2398,7 +2420,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.3.2 · Emotional Context';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V6.4 · Personal Memory Intelligence';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
