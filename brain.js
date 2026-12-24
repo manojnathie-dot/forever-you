@@ -204,7 +204,7 @@ if(/^(?:kun je dat herhalen|herhaal dat|wat zei je net|zeg dat nog eens)$/.test(
 const informal=[
  [/^(?:echt waar|echt|serieus|meen je dat|is dat zo|oh echt|o echt|oh echt waar|o echt waar|ah echt|werkelijk|is dat echt zo)$/, 'surprise', ['Ja, dat klopt.','Inderdaad, zo staat het in de herinnering.','Ja, precies.']],
  [/^(?:wat bijzonder|heel bijzonder|dat is bijzonder|dat klinkt bijzonder|wat interessant|heel interessant|dat is interessant|dat klinkt interessant|wat boeiend|heel boeiend)$/, 'interest', ['Zal ik je er nog iets over vertellen?','Vraag gerust verder.','Wat zou je er nog over willen weten?']],
- [/^(?:vertel gerust verder|ga verder|en toen|en daarna|wat gebeurde er daarna)$/, 'continue', []]
+ [/^(?:vertel gerust verder|ga verder)$/, 'continue', []]
 ];
 const informalMatch=informal.find(([re])=>re.test(q));
 if(informalMatch){
