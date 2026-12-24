@@ -365,7 +365,7 @@ if(afterEvent){
   const groups=[['krijg','krijgen','kreeg','kregen','gekregen','ontvangen','ontving'],['zwem','zwemt','zwom','zwommen','zwemmen','gezwommen'],['eet','eten','at','aten','gegeten'],['fiets','fietsen'],['ijs','ijsje','ijsjes']];
   return groups.find(g=>g.includes(w))?.[0]||w.replace(/(?:en|e)$/,'');
  };
- const temporalAux=new Set(['had','hadden','hebt','hebben','heeft','ben','bent','zijn','geweest','jouw','mijn','ons','onze','hun','uw']);
+ const temporalAux=new Set(['had','hadden','hebt','hebben','heeft','ben','bent','zijn','geweest','bij','jouw','mijn','ons','onze','hun','uw']);
  const tokens=t=>[...new Set((norm(t).match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1&&!temporalAux.has(w)&&(!stop.has(w)||/^(kreeg|krijg|gekregen|at|aten|gegeten|ontving|ontvangen)$/.test(w))).map(canonical))];
  const direction=/^(voor|voordat)$/.test(afterEvent[1])?-1:1;
  let event=afterEvent[2];
@@ -381,7 +381,7 @@ if(afterEvent){
  if(matches.length===1){
   const i=matches[0].i;
   if(direction===1&&i+1<parts.length&&timelineMarker.test(parts[i+1])){position=i+1;return parts[i+1];}
-  if(direction===-1&&i>0&&timelineMarker.test(parts[i])){position=i-1;return parts[i-1];}
+  if(direction===-1&&i>0&&timelineMarker.test(parts[i])){position=i-1;const previous=parts[i-1];return previous.replace(/^(?:Daarna|Vervolgens|Daarop|Later|Toen)\b/i,'Daarvoor');}
  }
  return 'Dat weet ik eerlijk gezegd niet meer.';
 }
