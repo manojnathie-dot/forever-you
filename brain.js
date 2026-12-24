@@ -49,15 +49,24 @@ function contextualExcerpt(m,t){
  if(/^Ik kreeg\b/.test(merged)&&label.startsWith('mijn verjaardag'))return 'Op '+label+' kreeg ik'+merged.slice(8);
  return merged;
 }
+// V7.3.4: surface realization only; unknown constructions retain literal evidence.
+function sentence(t){return t.charAt(0).toUpperCase()+t.slice(1).replace(/[.!?]+$/,'')+'.';}
+function joinDutch(items){return items.length<2?items.join(''):items.slice(0,-1).join(', ')+' en '+items.at(-1);}
+function foodObject(line){const x=line.match(/^(?:(?:Daarna|Vervolgens|Toen|Later) )?(?:ging ik|gingen we|ik ging|we gingen) (.+?) eten[.!?]?$/i)||line.match(/^(?:(?:Daarna|Vervolgens|Toen|Later) )?(?:at ik|aten we|aten wij|ik at|we aten|wij aten) (.+?)[.!?]?$/i);return x?x[1]:null;}
+function foodClause(m){const lines=memoryLines(m).filter(x=>/\b(?:at|aten|eten|gegeten)\b/i.test(x));const label=memoryLabel(m);if(!lines.length||!label)return null;const objects=lines.map(foodObject);if(!objects.every(Boolean))return null;const plural=lines.map(x=>/\b(?:aten we|aten wij|we aten|wij aten|gingen we|we gingen)\b/i.test(x));if(!plural.every(x=>x===plural[0]))return null;const place=label.startsWith('mijn vakantie in ')?'In '+label.slice('mijn vakantie in '.length):label.startsWith('mijn verjaardag in ')?'Op mijn verjaardag':label.startsWith('mijn bezoek aan ')?'Tijdens '+label:null;if(!place)return null;return place+' '+(plural[0]?'aten we ':'at ik ')+joinDutch(objects);}
 function compareGroup(group,mode='both'){
  const food=/\b(?:at|aten|eten|gegeten)\b/i, drink=/\b(?:dronk|dronken|drinken|gedronken)\b/i;
  const shared=[];
  for(const [pattern,label] of [[food,'gegeten'],[drink,'gedronken']]){
-  const evidence=group.map(m=>memoryLines(m).filter(x=>pattern.test(x)).join(' '));
-  if(evidence.every(Boolean))shared.push((group.length===2?'Bij beide gebeurtenissen':'Bij alle '+group.length+' de gebeurtenissen')+' werd er '+label+'. '+evidence.join(' '));
+  const evidence=group.map(m=>memoryLines(m).filter(x=>pattern.test(x)));
+  if(evidence.every(x=>x.length)){
+   const objects=label==='gegeten'?evidence.flat().map(foodObject):[];
+   if(objects.length&&objects.every(Boolean))shared.push('Ik heb bij '+(group.length===2?'beide':'alle '+(['','', 'twee','drie','vier','vijf'][group.length]||group.length))+' gebeurtenissen iets gegeten: '+joinDutch([...new Set(objects)])+'.');
+   else shared.push('Bij '+(group.length===2?'beide':'alle '+group.length)+' gebeurtenissen komt '+(label==='gegeten'?'eten':'drinken')+' voor. '+evidence.flat().join(' '));
+  }
  }
- const describe=m=>{const lines=memoryLines(m);const label=memoryLabel(m);return label&&lines.length>1?label+': '+naturalExcerpt(lines.slice(1).join(' ')):naturalExcerpt(m.text);};
- const difference='Het verschil zit in de gebeurtenissen: '+group.map(describe).join(' ');
+ const describe=m=>naturalExcerpt(m.text);
+ const difference=group.map(describe).join(' ');
  if(mode==='same')return shared.join(' ')||'Ik kan op basis van deze opgeslagen herinneringen geen duidelijke overeenkomst benoemen.';
  if(mode==='different')return difference;
  return (shared.length?shared.join(' ')+' ':'')+difference;
@@ -183,7 +192,7 @@ if(!q)return 'Typ eerst een vraag.';
   const multiFood=q.match(/^wat (?:at|aten) (?:je|jij|jullie|we|wij) (.+)$/);
   if(multiFood){const terms=multiFood[1].split(/,\s*|\s+en\s+/).filter(Boolean);if(terms.length>=2&&terms.length<=5){
    const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');const selected=terms.map(term=>{const k=words(term);const ranked=pool.map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);return ranked.length&&ranked[0].n!==ranked[1]?.n?ranked[0].m:null;});
-   if(selected.every(Boolean)&&new Set(selected).size===selected.length){lastComparison=selected.slice();const out=selected.map(m=>{remember(m);const evidence=memoryLines(m).filter(line=>/\b(?:at|aten|eten|gegeten)\b/i.test(line));return (memoryLabel(m)||memoryLines(m)[0]).replace(/^./,c=>c.toUpperCase())+': '+(evidence.join(' ')||'Dat zou ik zo even niet weten.');});active=selected.at(-1);position=-1;topicContext=null;return out.join(' ');}
+   if(selected.every(Boolean)&&new Set(selected).size===selected.length){lastComparison=selected.slice();const out=selected.map(m=>{remember(m);const evidence=memoryLines(m).filter(line=>/\b(?:at|aten|eten|gegeten)\b/i.test(line));return (memoryLabel(m)||memoryLines(m)[0]).replace(/^./,c=>c.toUpperCase())+': '+(evidence.join(' ')||'Dat zou ik zo even niet weten.');});active=selected.at(-1);position=-1;topicContext=null;const clauses=selected.map(foodClause);return clauses.every(Boolean)?sentence(joinDutch(clauses.map((x,i)=>i?x.charAt(0).toLowerCase()+x.slice(1):x))):out.join(' ');}
    return 'Kun je de gebeurtenissen of plaatsen iets duidelijker noemen?';
   }}
   const same=q.match(/^(?:wat hebben|wat hadden) (.+?) en (.+?) gemeen$/)||q.match(/^(?:wat (?:is|zijn) de overeenkomst(?:en)? tussen) (.+?) en (.+?)$/);
