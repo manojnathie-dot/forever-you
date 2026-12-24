@@ -4,7 +4,7 @@ const ask=document.getElementById('memoryAsk');
 const question=document.getElementById('memoryQuestion');
 const reply=document.getElementById('demoReply');
 let active=null, position=-1, topicContext=null;
-let visited=[], firstVisited=[];
+let visited=[], firstVisited=[], lastComparison=[];
 function remember(m){if(m){if(!firstVisited.includes(m))firstVisited.push(m);if(visited.at(-1)!==m){visited.push(m);if(visited.length>100)visited.shift();}}}
 const personalityKey='fyPersonality26';
 const styleField=document.createElement('select');
@@ -71,7 +71,7 @@ function clarificationOptions(){
  const labels=[...new Set(data.filter(m=>m.type==='moments'&&typeof m.text==='string').map(m=>m.text.split(/[.!?\n]/)[0].trim()).filter(Boolean))].slice(0,4);
  return labels.length?' Bijvoorbeeld: '+labels.map(x=>x.replace(/\s*\/\s*/g,', ').trim()).join('. ')+'.':'';
 }
-function resetSession(){pendingOffer=null;spoken.clear();offered.clear();lastDialogueAnswer="";Object.keys(counts).forEach(k=>delete counts[k]);pendingClarification=null;reset();visited=[];firstVisited=[];window.fy461Last=null;window.fy50Opened?.clear();}
+function resetSession(){pendingOffer=null;spoken.clear();offered.clear();lastDialogueAnswer="";Object.keys(counts).forEach(k=>delete counts[k]);pendingClarification=null;reset();visited=[];firstVisited=[];lastComparison=[];window.fy461Last=null;window.fy50Opened?.clear();}
 // V5.5: conservative whole-question paraphrases; retain explicit topic words.
 function naturalQuestion(raw){
  const corrected=raw.replace(/\b(?:waneer|waner|wanneer)\b/gi,'wanneer');
@@ -86,9 +86,9 @@ function naturalQuestion(raw){
  [/^(?:en )?(?:wat kwam er daarna|wat volgde daarop|hoe liep dat verder|wat gebeurde er vervolgens)$/, 'wat deed je daarna']
  ];
  // V7.2: bounded polite question wrappers.
- const indirect=q.match(/^(?:kun|kan|wil|zou) (?:je|jij) (?:me |mij )?(?:misschien |nog eens |even )?(?:vertellen|zeggen|uitleggen) (wat|waar|met wie|hoe oud|wanneer|waarom) (.+)$/);
+ const indirect=q.match(/^(?:kun|kan|wil|zou) (?:je|jij) (?:me |mij )?(?:misschien |nog eens |even )?(?:kunnen )?(?:vertellen|zeggen|uitleggen) (wat|waar|met wie|hoe oud|wanneer|waarom) (.+)$/);
  if(indirect){let tail=indirect[2].replace(/\s+(?:kunnen|alsjeblieft)$/,'');
-  tail=tail.replace(/^(je|jij|jullie|we|wij) (.+) (deed|deden|kreeg|kregen|at|aten|was|waren)$/,'$3 $1 $2');
+  tail=tail.replace(/^(je|jij|jullie|we|wij) (deed|deden|kreeg|kregen|at|aten|was|waren)\b/,'$2 $1').replace(/^(je|jij|jullie|we|wij) (.+) (deed|deden|kreeg|kregen|at|aten|was|waren)$/,'$3 $1 $2').replace(/^(je|jij|jullie|we|wij) (.+) (?:hebt|hebben|had|hadden) gedaan$/,'deed $1 $2');
   return indirect[1]+' '+tail;
  }
  const match=variants.find(([re])=>re.test(q));
@@ -144,13 +144,14 @@ let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ').trim();
 if(!q)return 'Typ eerst een vraag.';
  // V7.2: compare two explicitly identified memories using stored facts only.
  if(!clarified){
-  const comparison=q.match(/^(?:(?:kun|kan|wil) je (?:de )?)?(?:vergelijk|wat (?:is|was) het verschil tussen) (.+?) (?:met|en) (.+?)(?: vergelijken)?$/);
+  if(/^(?:welke van die twee herinneringen bedoelde je|welke twee herinneringen bedoel(?:de)? je)$/.test(q)&&lastComparison.length===2&&lastComparison.every(m=>data.includes(m)))return 'Ik bedoelde beide herinneringen: '+lastComparison.map(m=>memoryLines(m)[0]).join(' ');
+  const comparison=q.match(/^(?:(?:kun|kan|wil) je (?:de )?)?(?:vergelijk|wat (?:is|was) het verschil tussen) (.+?) (?:met|en) (.+?)(?: vergelijken)?$/)||q.match(/^(?:kun|kan|wil|zou) je (?:me |mij )?(.+?) en (.+?) (?:met elkaar )?(?:kunnen )?vergelijken$/);
   if(comparison){
    const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
    const resolve=term=>{const k=words(term);const ranked=pool.map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);return ranked.length&&ranked[0].n!==ranked[1]?.n?ranked[0].m:null;};
    const a=resolve(comparison[1]), b=resolve(comparison[2]);
    if(!a||!b||a===b)return 'Welke twee verschillende herinneringen wil je vergelijken? Noem beide gebeurtenissen of plaatsen.';
-   remember(a);remember(b);active=b;position=-1;topicContext=null;
+   lastComparison=[a,b];remember(a);remember(b);active=b;position=-1;topicContext=null;
    return 'Bij de eerste herinnering: '+a.text+' Bij de tweede herinnering: '+b.text;
   }
  }
@@ -165,11 +166,11 @@ if(!clarified){
   active=chosen;position=-1;topicContext=null;remember(chosen);
   return answerCore(prior[1],chosen);
  }
- const pieces=q.split(/\s*(?:[;?]|,|\s+(?:en|maar|en ook))\s*(?=(?:wat|waar|met wie|hoe oud|wanneer|waarom)\b)/).map(x=>x.trim()).filter(Boolean);
+ const pieces=q.split(/\s*(?:[;?]|,\s*(?:en\s+)?|\s+(?:en ook|en|maar))\s*(?=(?:wat|waar|met wie|hoe oud|wanneer|waarom)\b)/).map(x=>x.trim()).filter(Boolean);
  if(pieces.length>1&&pieces.length<=3&&pieces.every(x=>/^(?:wat|waar|met wie|hoe oud|wanneer|waarom)\b/.test(x))){
   const results=[];
   for(const piece of pieces){
-   const result=answerCore(naturalQuestion(piece));
+   const result=answerCore(naturalQuestion(piece.replace(/^met wie (ging|gingen) (je|jij|jullie|we|wij) daarheen$/,'met wie $1 $2 daar')));
    results.push(result);
    if(/^(?:Welke (?:herinnering|eerdere herinnering)|Welk moment)/.test(result)){if(results.length<pieces.length)results.push('Daarna kunnen we de overige vraag of vragen bespreken.');break;}
   }
@@ -471,6 +472,10 @@ if(timeQuestion||reasonQuestion||personQuestion||mannerQuestion){
  return timeQuestion?'Dat weet ik niet meer precies. Het tijdstip staat niet duidelijk in deze herinnering.':reasonQuestion?'De reden kan ik niet betrouwbaar uit deze herinnering halen.':personQuestion?'Ik kan niet met zekerheid zeggen wie je bedoelt op basis van deze herinnering.':'Dat kan ik niet betrouwbaar uitleggen op basis van deze herinnering.';
 }
 if(next){const i=lines.findIndex((s,i)=>i>position&&timelineMarker.test(s));if(i<0)return 'Dat weet ik eerlijk gezegd niet meer.';position=i;return lines[i];}
+if(rule&&/^(?:wat (?:deed|deden) (?:je|jij|jullie|we|wij)|wat heb (?:je|jij) .* gedaan)\b/.test(q)&&! /\b(daarna|vervolgens|toen|precies)\b/.test(q)&&lines.length>1){
+ const start=lines.findIndex((line,i)=>i>0&&/\b(ging|gingen|deed|deden|zwemmen|gezwommen|bekeken|bezocht|gespeeld|gewandeld|aten|gegeten|kochten)\b/i.test(line));
+ if(start>0&&/^ik (?:was op vakantie|ging met|vierde)\b/i.test(lines[0])){position=lines.length-1;return lines.slice(start).join(' ');}
+}
 if(rule){const i=lines.findIndex(s=>rule[1].test(s));if(i<0)return 'Dat weet ik eerlijk gezegd niet meer.';position=i;return lines[i];}
 position=-1;return active.text;
 }
