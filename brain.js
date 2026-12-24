@@ -49,17 +49,20 @@ function contextualExcerpt(m,t){
  if(/^Ik kreeg\b/.test(merged)&&label.startsWith('mijn verjaardag'))return 'Op '+label+' kreeg ik'+merged.slice(8);
  return merged;
 }
-function compareMemories(a,b,mode='both'){
- const food=/\b(?:at|aten|eten|gegeten|dronk|dronken|drinken)\b/i;
+function compareGroup(group,mode='both'){
+ const food=/\b(?:at|aten|eten|gegeten)\b/i, drink=/\b(?:dronk|dronken|drinken|gedronken)\b/i;
  const shared=[];
- const evidence=m=>memoryLines(m).filter(x=>food.test(x)).join(' ');
- if(evidence(a)&&evidence(b))shared.push('Bij beide gebeurtenissen komt eten of drinken voor: '+evidence(a)+' '+evidence(b));
+ for(const [pattern,label] of [[food,'gegeten'],[drink,'gedronken']]){
+  const evidence=group.map(m=>memoryLines(m).filter(x=>pattern.test(x)).join(' '));
+  if(evidence.every(Boolean))shared.push((group.length===2?'Bij beide gebeurtenissen':'Bij alle '+group.length+' de gebeurtenissen')+' werd er '+label+'. '+evidence.join(' '));
+ }
  const describe=m=>{const lines=memoryLines(m);const label=memoryLabel(m);return label&&lines.length>1?label+': '+naturalExcerpt(lines.slice(1).join(' ')):naturalExcerpt(m.text);};
- const difference='Het verschil zit in de gebeurtenissen: '+describe(a)+' Bij de andere herinnering gaat het om '+describe(b);
+ const difference='Het verschil zit in de gebeurtenissen: '+group.map(describe).join(' ');
  if(mode==='same')return shared.join(' ')||'Ik kan op basis van deze opgeslagen herinneringen geen duidelijke overeenkomst benoemen.';
  if(mode==='different')return difference;
  return (shared.length?shared.join(' ')+' ':'')+difference;
 }
+function compareMemories(a,b,mode='both'){return compareGroup([a,b],mode);}
 function conversationPrompt(n){
  if(active&&data.includes(active)){
   const lines=memoryLines(active), seen=spoken.get(active)||new Set();
@@ -172,16 +175,15 @@ if(!q)return 'Typ eerst een vraag.';
  // V7.2: compare two explicitly identified memories using stored facts only.
  if(!clarified){
   if(/^(?:welke van die twee herinneringen bedoelde je|welke twee herinneringen bedoel(?:de)? je)$/.test(q)&&lastComparison.length===2&&lastComparison.every(m=>data.includes(m)))return 'Ik bedoelde beide herinneringen: '+lastComparison.map(m=>memoryLines(m)[0]).join(' ');
-  const pair=lastComparison.length===2&&lastComparison.every(m=>data.includes(m))?lastComparison:null;
-  if(/^(?:en )?wat (?:hebben|hadden) (?:die|deze|de) twee (?:herinneringen|gebeurtenissen) gemeen$/.test(q)||/^(?:en )?wat (?:is|zijn) de overeenkomsten? (?:tussen|van) (?:die|deze|de) twee (?:herinneringen|gebeurtenissen)$/.test(q)){
-   return pair?compareMemories(...pair,'same'):'Welke twee herinneringen bedoel je?';
-  }
-  const ordinal=q.match(/^(?:en )?(?:vertel (?:eens |nog eens )?(?:wat )?meer over|vertel over|wat was) (?:de|die) (eerste|tweede|derde) herinnering$/);
-  if(ordinal){const list=pair||firstVisited.filter(m=>data.includes(m));const chosen=list[['eerste','tweede','derde'].indexOf(ordinal[1])];if(!chosen)return 'Welke eerdere herinnering bedoel je?';reset();active=chosen;remember(chosen);return chosen.text;}
+  const group=lastComparison.length>=2&&lastComparison.every(m=>data.includes(m))?lastComparison:null;
+  const reference=q.match(/^(?:en )?wat (?:hebben|hadden) (?:die|deze|de) (twee|drie|vier|vijf) (?:herinneringen|gebeurtenissen) gemeen$/)||q.match(/^(?:en )?wat (?:is|zijn|was|waren) (?:het verschil|de verschillen|de overeenkomsten?) (?:tussen|van) (?:die|deze|de) (twee|drie|vier|vijf) (?:herinneringen|gebeurtenissen)$/);
+  if(reference){const count=['twee','drie','vier','vijf'].indexOf(reference[1])+2;return group&&group.length===count?compareGroup(group,/verschil/.test(q)?'different':'same'):'Welke '+reference[1]+' herinneringen bedoel je?';}
+  const ordinal=q.match(/^(?:en )?(?:vertel (?:eens |nog eens )?(?:wat )?meer over|vertel over|wat was) (?:de|die) (eerste|tweede|derde|vierde|vijfde) herinnering$/);
+  if(ordinal){const list=group||firstVisited.filter(m=>data.includes(m));const chosen=list[['eerste','tweede','derde','vierde','vijfde'].indexOf(ordinal[1])];if(!chosen)return 'Welke eerdere herinnering bedoel je?';reset();active=chosen;remember(chosen);return chosen.text;}
   const multiFood=q.match(/^wat (?:at|aten) (?:je|jij|jullie|we|wij) (.+)$/);
   if(multiFood){const terms=multiFood[1].split(/,\s*|\s+en\s+/).filter(Boolean);if(terms.length>=2&&terms.length<=5){
    const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');const selected=terms.map(term=>{const k=words(term);const ranked=pool.map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);return ranked.length&&ranked[0].n!==ranked[1]?.n?ranked[0].m:null;});
-   if(selected.every(Boolean)&&new Set(selected).size===selected.length){const out=selected.map(m=>{remember(m);const evidence=memoryLines(m).filter(line=>/\b(?:at|aten|eten|gegeten)\b/i.test(line));return (memoryLabel(m)||memoryLines(m)[0])+': '+(evidence.join(' ')||'Dat zou ik zo even niet weten.');});active=selected.at(-1);position=-1;topicContext=null;return out.join(' ');}
+   if(selected.every(Boolean)&&new Set(selected).size===selected.length){lastComparison=selected.slice();const out=selected.map(m=>{remember(m);const evidence=memoryLines(m).filter(line=>/\b(?:at|aten|eten|gegeten)\b/i.test(line));return (memoryLabel(m)||memoryLines(m)[0]).replace(/^./,c=>c.toUpperCase())+': '+(evidence.join(' ')||'Dat zou ik zo even niet weten.');});active=selected.at(-1);position=-1;topicContext=null;return out.join(' ');}
    return 'Kun je de gebeurtenissen of plaatsen iets duidelijker noemen?';
   }}
   const same=q.match(/^(?:wat hebben|wat hadden) (.+?) en (.+?) gemeen$/)||q.match(/^(?:wat (?:is|zijn) de overeenkomst(?:en)? tussen) (.+?) en (.+?)$/);
