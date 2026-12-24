@@ -31,6 +31,7 @@ const phrases={
 // V6.2.1: track offered follow-ups and spoken excerpts per conversation.
 let pendingOffer=null;
 const spoken=new Map(), offered=new Set();
+const timelineMarker=/^(?:daarna|vervolgens|toen|daarop|later|uiteindelijk|tot slot|ten slotte|als laatste|aan het einde(?: van de dag)?|aan het eind(?: van de dag)?|na afloop)\b/i;
 function memoryLines(m){return (m.text||'').match(/[^.!?\n]+[.!?]?/g)?.map(x=>x.trim()).filter(Boolean)||[];}
 function conversationPrompt(n){
  if(active&&data.includes(active)){
@@ -379,8 +380,8 @@ if(afterEvent){
  if(matches.length>1){pendingMoment={memory:active,direction:direction===1?'na':'voor'};return 'Welk moment bedoel je precies?';}
  if(matches.length===1){
   const i=matches[0].i;
-  if(direction===1&&i+1<parts.length&&/^(?:daarna|vervolgens|toen)\b/i.test(parts[i+1])){position=i+1;return parts[i+1];}
-  if(direction===-1&&i>0&&/^(?:daarna|vervolgens|toen)\b/i.test(parts[i])){position=i-1;return parts[i-1];}
+  if(direction===1&&i+1<parts.length&&timelineMarker.test(parts[i+1])){position=i+1;return parts[i+1];}
+  if(direction===-1&&i>0&&timelineMarker.test(parts[i])){position=i-1;return parts[i-1];}
  }
  return 'Dat weet ik eerlijk gezegd niet meer.';
 }
@@ -389,6 +390,13 @@ if(active&&/^(?:en )?(?:welke smaak|wat voor smaak|welke kleur|wat voor kleur)\b
  const attribute=/smaak/.test(q)?'smaak':'kleur';
  const evidence=memoryLines(active).filter(line=>new RegExp('\\b'+attribute+'\\b','i').test(line)&&/\b(was|had|smaakte|kleurde)\b/i.test(line));
  return evidence.length===1?evidence[0]:'Dat zou ik zo even niet weten.';
+}
+// V7.1.2: focused purchase questions within the active memory.
+if(active&&/^(?:en )?wat (?:kocht|kochten) (?:je|jij|jullie|we|wij)(?: (?:daar|toen|daarna|vervolgens|uiteindelijk|tot slot|aan het einde van de dag|aan het eind van de dag))?$/.test(q)){
+ const parts=memoryLines(active);
+ const hits=parts.map((line,i)=>({line,i})).filter(x=>/\b(kocht|kochten|gekocht)\b/i.test(x.line)&&(!/aan het eind/.test(q)||/aan het eind/i.test(x.line)));
+ if(hits.length===1){position=hits[0].i;return hits[0].line;}
+ return hits.length?'Welke aankoop bedoel je precies?':'Dat zou ik zo even niet weten.';
 }
 const keys=[...new Set(words(q))];
 const contextOnly=/^(?:wat (?:deed|deden|kreeg|krijg|at|aten) (?:je|jij|jullie|we|wij) (?:daar|toen|daarna|vervolgens)|waar (?:was|waren) (?:dat|je|jij|jullie|we|wij)(?: (?:toen|daar))?|met wie (?:was|waren|ging|gingen) (?:je|jij|jullie|we|wij)(?: (?:daar|toen))?|wat heb (?:je|jij) (?:daar|toen) gedaan)$/.test(q);
@@ -428,7 +436,7 @@ if(timeQuestion||reasonQuestion||personQuestion||mannerQuestion){
  if(timeQuestion&&/\bvakantie\b/.test(q)&&vacation)return 'Dat weet ik niet meer precies. Ik weet wel dat '+vacation.replace(/^Ik was op vakantie in (.+?)[.!?]?$/i,'ik in $1 op vakantie was.');
  return timeQuestion?'Dat weet ik niet meer precies. Het tijdstip staat niet duidelijk in deze herinnering.':reasonQuestion?'De reden kan ik niet betrouwbaar uit deze herinnering halen.':personQuestion?'Ik kan niet met zekerheid zeggen wie je bedoelt op basis van deze herinnering.':'Dat kan ik niet betrouwbaar uitleggen op basis van deze herinnering.';
 }
-if(next){const i=lines.findIndex((s,i)=>i>position&&/\b(daarna|vervolgens)\b/i.test(s));if(i<0)return 'Dat weet ik eerlijk gezegd niet meer.';position=i;return lines[i];}
+if(next){const i=lines.findIndex((s,i)=>i>position&&timelineMarker.test(s));if(i<0)return 'Dat weet ik eerlijk gezegd niet meer.';position=i;return lines[i];}
 if(rule){const i=lines.findIndex(s=>rule[1].test(s));if(i<0)return 'Dat weet ik eerlijk gezegd niet meer.';position=i;return lines[i];}
 position=-1;return active.text;
 }
