@@ -357,6 +357,15 @@ const mannerQuestion=/^hoe\b/.test(q)&&!/^hoe oud\b/.test(q);
 q=q.replace(/\bjarig\b/g,'verjaardag');
 const memories=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
 if(active&&!memories.includes(active))reset();
+// V7.1.4: contextual backward steps use the current timeline position.
+if(/^(?:en )?(?:daarvoor|wat (?:deed|deden) (?:je|jij|jullie|we|wij) daarvoor|wat gebeurde (?:er )?daarvoor|wat kwam (?:er )?daarvoor)(?: dan)?$/.test(q)){
+ if(!active)return 'Welke herinnering bedoel je?';
+ const parts=memoryLines(active);
+ if(position<0)return 'Welk moment bedoel je precies?';
+ if(position===0||position>=parts.length||!timelineMarker.test(parts[position]))return 'Dat weet ik eerlijk gezegd niet meer.';
+ position--;
+ return parts[position].replace(/^(?:Daarna|Vervolgens|Daarop|Later|Toen)\b/i,'Daarvoor');
+}
 // V7.0.2: normalize temporal auxiliaries before matching stored events.
 const afterEvent=q.match(/^(?:en )?(?:wat (?:deed|deden) (?:je|jij|jullie|we|wij)|wat (?:ging|gingen) (?:je|jij|jullie|we|wij) doen|wat (?:gebeurde|kwam)(?: er)?|hoe ging (?:het|dat) verder) (nadat|na|voordat|voor|toen) (.+)$/);
 if(afterEvent){
