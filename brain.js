@@ -172,6 +172,18 @@ if(!q)return 'Typ eerst een vraag.';
  // V7.2: compare two explicitly identified memories using stored facts only.
  if(!clarified){
   if(/^(?:welke van die twee herinneringen bedoelde je|welke twee herinneringen bedoel(?:de)? je)$/.test(q)&&lastComparison.length===2&&lastComparison.every(m=>data.includes(m)))return 'Ik bedoelde beide herinneringen: '+lastComparison.map(m=>memoryLines(m)[0]).join(' ');
+  const pair=lastComparison.length===2&&lastComparison.every(m=>data.includes(m))?lastComparison:null;
+  if(/^(?:en )?wat (?:hebben|hadden) (?:die|deze|de) twee (?:herinneringen|gebeurtenissen) gemeen$/.test(q)||/^(?:en )?wat (?:is|zijn) de overeenkomsten? (?:tussen|van) (?:die|deze|de) twee (?:herinneringen|gebeurtenissen)$/.test(q)){
+   return pair?compareMemories(...pair,'same'):'Welke twee herinneringen bedoel je?';
+  }
+  const ordinal=q.match(/^(?:en )?(?:vertel (?:eens |nog eens )?(?:wat )?meer over|vertel over|wat was) (?:de|die) (eerste|tweede|derde) herinnering$/);
+  if(ordinal){const list=pair||firstVisited.filter(m=>data.includes(m));const chosen=list[['eerste','tweede','derde'].indexOf(ordinal[1])];if(!chosen)return 'Welke eerdere herinnering bedoel je?';reset();active=chosen;remember(chosen);return chosen.text;}
+  const multiFood=q.match(/^wat (?:at|aten) (?:je|jij|jullie|we|wij) (.+)$/);
+  if(multiFood){const terms=multiFood[1].split(/,\s*|\s+en\s+/).filter(Boolean);if(terms.length>=2&&terms.length<=5){
+   const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');const selected=terms.map(term=>{const k=words(term);const ranked=pool.map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);return ranked.length&&ranked[0].n!==ranked[1]?.n?ranked[0].m:null;});
+   if(selected.every(Boolean)&&new Set(selected).size===selected.length){const out=selected.map(m=>{remember(m);const evidence=memoryLines(m).filter(line=>/\b(?:at|aten|eten|gegeten)\b/i.test(line));return (memoryLabel(m)||memoryLines(m)[0])+': '+(evidence.join(' ')||'Dat zou ik zo even niet weten.');});active=selected.at(-1);position=-1;topicContext=null;return out.join(' ');}
+   return 'Kun je de gebeurtenissen of plaatsen iets duidelijker noemen?';
+  }}
   const same=q.match(/^(?:wat hebben|wat hadden) (.+?) en (.+?) gemeen$/)||q.match(/^(?:wat (?:is|zijn) de overeenkomst(?:en)? tussen) (.+?) en (.+?)$/);
   const different=/^wat (?:is|was) het verschil tussen/.test(q);
   const comparison=same||q.match(/^(?:(?:kun|kan|wil) je (?:de )?)?(?:vergelijk|wat (?:is|was) het verschil tussen) (.+?) (?:met|en) (.+?)(?: vergelijken)?$/)||q.match(/^(?:kun|kan|wil|zou) je (?:me |mij )?(.+?) en (.+?) (?:met elkaar )?(?:kunnen )?vergelijken$/);
