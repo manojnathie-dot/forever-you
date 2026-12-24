@@ -33,6 +33,27 @@ let pendingOffer=null;
 const spoken=new Map(), offered=new Set();
 const timelineMarker=/^(?:daarna|vervolgens|toen|daarop|later|uiteindelijk|tot slot|ten slotte|als laatste|aan het einde(?: van de dag)?|aan het eind(?: van de dag)?|na afloop)\b/i;
 function memoryLines(m){return (m.text||'').match(/[^.!?\n]+[.!?]?/g)?.map(x=>x.trim()).filter(Boolean)||[];}
+// V7.3: conservative surface wording; retain literal evidence when a template does not fit.
+function memoryLabel(m){
+ const first=memoryLines(m)[0]||'';
+ let x=first.match(/^Ik was op vakantie in (.+?)[.!?]?$/i);if(x)return 'mijn vakantie in '+x[1];
+ x=first.match(/^Mijn verjaardag vierde ik in (.+?)[.!?]?$/i);if(x)return 'mijn verjaardag in '+x[1];
+ x=first.match(/^Ik ging (?:met .+? )?naar (.+?)[.!?]?$/i);if(x)return 'mijn bezoek aan '+x[1];
+ return null;
+}
+function naturalExcerpt(t){return t.replace(/\bIk ging ([^.!?]+)\. Daarna ging ik ([^.!?]+)\./g,'Ik ging $1 en daarna $2.');}
+function contextualExcerpt(m,t){
+ const label=memoryLabel(m);if(!label)return t;
+ const merged=naturalExcerpt(t);
+ if(/^Ik ging\b/.test(merged)&&label.startsWith('mijn vakantie'))return 'Tijdens '+label+' ging ik'+merged.slice(7);
+ if(/^Ik kreeg\b/.test(merged)&&label.startsWith('mijn verjaardag'))return 'Op '+label+' kreeg ik'+merged.slice(8);
+ return merged;
+}
+function compareMemories(a,b){
+ const categories=[['eten of drinken',/\b(?:at|aten|eten|gegeten|dronk|dronken|drinken)\b/i],['iets ontvangen of kopen',/\b(?:kreeg|kregen|kocht|kochten|gekocht)\b/i]];
+ const shared=categories.filter(([,re])=>re.test(a.text)&&re.test(b.text)).map(([label])=>label);
+ return (shared.length?'In beide herinneringen komt '+shared.join(' en ')+' voor. ':'')+'In de eerste herinnering: '+naturalExcerpt(a.text)+' In de andere herinnering: '+naturalExcerpt(b.text);
+}
 function conversationPrompt(n){
  if(active&&data.includes(active)){
   const lines=memoryLines(active), seen=spoken.get(active)||new Set();
@@ -152,7 +173,7 @@ if(!q)return 'Typ eerst een vraag.';
    const a=resolve(comparison[1]), b=resolve(comparison[2]);
    if(!a||!b||a===b)return 'Welke twee verschillende herinneringen wil je vergelijken? Noem beide gebeurtenissen of plaatsen.';
    lastComparison=[a,b];remember(a);remember(b);active=b;position=-1;topicContext=null;
-   return 'Bij de eerste herinnering: '+a.text+' Bij de tweede herinnering: '+b.text;
+   return compareMemories(a,b);
   }
  }
 // V7.1: explicit multi-part requests and references to discussed memories.
@@ -168,13 +189,13 @@ if(!clarified){
  }
  const pieces=q.split(/\s*(?:[;?]|,\s*(?:en\s+)?|\s+(?:en ook|en|maar))\s*(?=(?:wat|waar|met wie|hoe oud|wanneer|waarom)\b)/).map(x=>x.trim()).filter(Boolean);
  if(pieces.length>1&&pieces.length<=3&&pieces.every(x=>/^(?:wat|waar|met wie|hoe oud|wanneer|waarom)\b/.test(x))){
-  const results=[];
+  const results=[], contexts=[];
   for(const piece of pieces){
    const result=answerCore(naturalQuestion(piece.replace(/^met wie (ging|gingen) (je|jij|jullie|we|wij) daarheen$/,'met wie $1 $2 daar')));
-   results.push(result);
+   results.push(result);contexts.push(active);
    if(/^(?:Welke (?:herinnering|eerdere herinnering)|Welk moment)/.test(result)){if(results.length<pieces.length)results.push('Daarna kunnen we de overige vraag of vragen bespreken.');break;}
   }
-  return [...new Set(results)].join(' ');
+  return [...new Set(results.map((r,i)=>contexts[i]&&contexts.some(m=>m&&m!==contexts[i])?contextualExcerpt(contexts[i],r):naturalExcerpt(r)))].join(' ');
  }
 }
 // V5.6: chronological conversation references, restricted to discussed memories.
@@ -187,7 +208,7 @@ if(/^(?:waar hadden (?:we|wij) het (?:net|zojuist) over|waar hebben (?:we|wij) h
  return recent?'We hadden het net over deze herinnering. '+recent.text.split(/[.!?\n]/)[0].trim()+'.':'We hebben nog geen levensmomenten besproken.';
 }
 if(/^(?:welke herinneringen hebben (?:we|wij) besproken|waar hebben (?:we|wij) het over gehad|over welke herinneringen hebben (?:we|wij) gepraat|wat hebben (?:we|wij) besproken|(?:kun|kan|zou) (?:je|jij) ons gesprek (?:kort )?samenvatten(?: kunnen)?|vat ons gesprek (?:kort )?samen|waar hadden (?:we|wij) het over)$/.test(q)){
- return first.length?'We hebben deze herinneringen besproken: '+first.map(m=>memoryLines(m).join(' ')).join(' '):'We hebben nog geen levensmomenten besproken.';
+ return first.length?'We hebben deze herinneringen besproken: '+first.map(m=>memoryLabel(m)||memoryLines(m)[0]).join('; ')+'.':'We hebben nog geen levensmomenten besproken.';
 }
 // V6.6.2: distinguish explicit favorite-detail questions from story recall.
 const favoriteDetail=q.match(/^(?:en )?(?:wat|welk(?:e)?) (?:was|is|waren|zijn) (?:je|jouw) favoriete (restaurant|hotel|strand|gerecht|drankje|winkel|activiteit|plek|kleur|muziek|liedje|film|boek)(?: (.+))?$/);
