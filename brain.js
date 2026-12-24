@@ -85,6 +85,12 @@ function naturalQuestion(raw){
  [/^(?:en )?(?:welke (?:activiteit(?:en)?|bezigheid|bezigheden) (?:heb|had) (?:je|jij|jullie) (?:(?:daar|toen) )?gedaan|wat voor activiteiten? (?:deed|deden) (?:je|jij|jullie)(?: (?:daar|toen))?|waar hield (?:je|jij) je (?:daar|toen) mee bezig)$/, 'wat deed je daar'],
  [/^(?:en )?(?:wat kwam er daarna|wat volgde daarop|hoe liep dat verder|wat gebeurde er vervolgens)$/, 'wat deed je daarna']
  ];
+ // V7.2: bounded polite question wrappers.
+ const indirect=q.match(/^(?:kun|kan|wil|zou) (?:je|jij) (?:me |mij )?(?:misschien |nog eens |even )?(?:vertellen|zeggen|uitleggen) (wat|waar|met wie|hoe oud|wanneer|waarom) (.+)$/);
+ if(indirect){let tail=indirect[2].replace(/\s+(?:kunnen|alsjeblieft)$/,'');
+  tail=tail.replace(/^(je|jij|jullie|we|wij) (.+) (deed|deden|kreeg|kregen|at|aten|was|waren)$/,'$3 $1 $2');
+  return indirect[1]+' '+tail;
+ }
  const match=variants.find(([re])=>re.test(q));
  if(match&&match[1]==='')return 'wat was de '+q.match(/\b(eerste|tweede|derde|laatste|vorige)\b/)[1]+' herinnering';
  return match?.[1]||corrected;
@@ -136,6 +142,18 @@ window.fy46Selected=null;
 window.fy50OnlyNew=false;
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ').trim();
 if(!q)return 'Typ eerst een vraag.';
+ // V7.2: compare two explicitly identified memories using stored facts only.
+ if(!clarified){
+  const comparison=q.match(/^(?:(?:kun|kan|wil) je (?:de )?)?(?:vergelijk|wat (?:is|was) het verschil tussen) (.+?) (?:met|en) (.+?)(?: vergelijken)?$/);
+  if(comparison){
+   const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
+   const resolve=term=>{const k=words(term);const ranked=pool.map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);return ranked.length&&ranked[0].n!==ranked[1]?.n?ranked[0].m:null;};
+   const a=resolve(comparison[1]), b=resolve(comparison[2]);
+   if(!a||!b||a===b)return 'Welke twee verschillende herinneringen wil je vergelijken? Noem beide gebeurtenissen of plaatsen.';
+   remember(a);remember(b);active=b;position=-1;topicContext=null;
+   return 'Bij de eerste herinnering: '+a.text+' Bij de tweede herinnering: '+b.text;
+  }
+ }
 // V7.1: explicit multi-part requests and references to discussed memories.
 if(!clarified){
  const prior=q.match(/^(?:en )?(.+?)\s+(?:bij|in|over|van|tijdens) (?:de|onze) (eerste|tweede|derde|vorige|laatste) (?:herinnering|gebeurtenis)$/);
@@ -147,13 +165,13 @@ if(!clarified){
   active=chosen;position=-1;topicContext=null;remember(chosen);
   return answerCore(prior[1],chosen);
  }
- const pieces=q.split(/\s*(?:;|\?|,?\s+en)\s+(?=(?:wat|waar|met wie|hoe oud|wanneer|waarom)\b)/).filter(Boolean);
+ const pieces=q.split(/\s*(?:[;?]|,|\s+(?:en|maar|en ook))\s*(?=(?:wat|waar|met wie|hoe oud|wanneer|waarom)\b)/).map(x=>x.trim()).filter(Boolean);
  if(pieces.length>1&&pieces.length<=3&&pieces.every(x=>/^(?:wat|waar|met wie|hoe oud|wanneer|waarom)\b/.test(x))){
   const results=[];
   for(const piece of pieces){
    const result=answerCore(naturalQuestion(piece));
    results.push(result);
-   if(/^Welke (?:herinnering|eerdere herinnering|moment)/.test(result))break;
+   if(/^(?:Welke (?:herinnering|eerdere herinnering)|Welk moment)/.test(result)){if(results.length<pieces.length)results.push('Daarna kunnen we de overige vraag of vragen bespreken.');break;}
   }
   return [...new Set(results)].join(' ');
  }
