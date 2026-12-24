@@ -132,6 +132,28 @@ window.fy46Selected=null;
 window.fy50OnlyNew=false;
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ').trim();
 if(!q)return 'Typ eerst een vraag.';
+// V7.1: explicit multi-part requests and references to discussed memories.
+if(!clarified){
+ const prior=q.match(/^(?:en )?(.+?)\s+(?:bij|in|over|van|tijdens) (?:de|onze) (eerste|tweede|derde|vorige|laatste) (?:herinnering|gebeurtenis)$/);
+ if(prior&&/^(?:wat|waar|met wie|hoe oud)\b/.test(prior[1])){
+  const history=firstVisited.filter(m=>data.includes(m));
+  const recent=visited.filter(m=>data.includes(m));
+  const chosen=prior[2]==='vorige'?recent.filter(m=>m!==active).at(-1):prior[2]==='laatste'?recent.at(-1):history[['eerste','tweede','derde'].indexOf(prior[2])];
+  if(!chosen)return 'Welke eerdere herinnering bedoel je?';
+  active=chosen;position=-1;topicContext=null;remember(chosen);
+  return answerCore(prior[1],chosen);
+ }
+ const pieces=q.split(/\s*(?:;|\?|,?\s+en)\s+(?=(?:wat|waar|met wie|hoe oud|wanneer|waarom)\b)/).filter(Boolean);
+ if(pieces.length>1&&pieces.length<=3&&pieces.every(x=>/^(?:wat|waar|met wie|hoe oud|wanneer|waarom)\b/.test(x))){
+  const results=[];
+  for(const piece of pieces){
+   const result=answerCore(naturalQuestion(piece));
+   results.push(result);
+   if(/^Welke (?:herinnering|eerdere herinnering|moment)/.test(result))break;
+  }
+  return [...new Set(results)].join(' ');
+ }
+}
 // V5.6: chronological conversation references, restricted to discussed memories.
 const valid=visited.filter(m=>data.includes(m));
 const unique=[...new Set(valid)];
