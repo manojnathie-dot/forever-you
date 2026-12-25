@@ -181,6 +181,8 @@ window.fy46Selected=null;
 window.fy50OnlyNew=false;
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ').trim();
 if(!q)return 'Typ eerst een vraag.';
+ // V7.3.5: normalize equivalent question forms before routing.
+ q=q.replace(/^wat (?:heb|hebt|hebben) (je|jij|jullie|we|wij) gegeten\b/,'wat at $1').replace(/^waar hebben (we|wij) het (?:allemaal|precies) over gehad$/,'waar hebben $1 het over gehad');
  // V7.2: compare two explicitly identified memories using stored facts only.
  if(!clarified){
   if(/^(?:welke van die twee herinneringen bedoelde je|welke twee herinneringen bedoel(?:de)? je)$/.test(q)&&lastComparison.length===2&&lastComparison.every(m=>data.includes(m)))return 'Ik bedoelde beide herinneringen: '+lastComparison.map(m=>memoryLines(m)[0]).join(' ');
@@ -195,6 +197,17 @@ if(!q)return 'Typ eerst een vraag.';
    if(selected.every(Boolean)&&new Set(selected).size===selected.length){lastComparison=selected.slice();const out=selected.map(m=>{remember(m);const evidence=memoryLines(m).filter(line=>/\b(?:at|aten|eten|gegeten)\b/i.test(line));return (memoryLabel(m)||memoryLines(m)[0]).replace(/^./,c=>c.toUpperCase())+': '+(evidence.join(' ')||'Dat zou ik zo even niet weten.');});active=selected.at(-1);position=-1;topicContext=null;const clauses=selected.map(foodClause);return clauses.every(Boolean)?sentence(joinDutch(clauses.map((x,i)=>i?x.charAt(0).toLowerCase()+x.slice(1):x))):out.join(' ');}
    return 'Kun je de gebeurtenissen of plaatsen iets duidelijker noemen?';
   }}
+  // Resolve each explicitly named topic independently, including lists of three or more.
+  const listCompare=q.match(/^wat (?:hebben|hadden) (.+?) (?:met elkaar )?gemeen$/)||q.match(/^wat (?:is|zijn) de overeenkomsten? tussen (.+)$/);
+  if(listCompare){
+   const terms=listCompare[1].split(/,\s*|\s+en\s+/).filter(Boolean);
+   if(terms.length>=2){
+    const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
+    const selected=terms.map(term=>{const k=words(term);const ranked=pool.map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);return ranked.length&&ranked[0].n!==ranked[1]?.n?ranked[0].m:null;});
+    if(selected.every(Boolean)&&new Set(selected).size===selected.length){lastComparison=selected.slice();selected.forEach(remember);active=selected.at(-1);position=-1;topicContext=null;return compareGroup(selected,'same');}
+    return 'Welke herinneringen bedoel je precies? Noem de gebeurtenissen of plaatsen.';
+   }
+  }
   const same=q.match(/^(?:wat hebben|wat hadden) (.+?) en (.+?) gemeen$/)||q.match(/^(?:wat (?:is|zijn) de overeenkomst(?:en)? tussen) (.+?) en (.+?)$/);
   const different=/^wat (?:is|was) het verschil tussen/.test(q);
   const comparison=same||q.match(/^(?:(?:kun|kan|wil) je (?:de )?)?(?:vergelijk|wat (?:is|was) het verschil tussen) (.+?) (?:met|en) (.+?)(?: vergelijken)?$/)||q.match(/^(?:kun|kan|wil|zou) je (?:me |mij )?(.+?) en (.+?) (?:met elkaar )?(?:kunnen )?vergelijken$/);
@@ -444,7 +457,7 @@ if(afterEvent){
   const groups=[['krijg','krijgen','kreeg','kregen','gekregen','ontvangen','ontving'],['zwem','zwemt','zwom','zwommen','zwemmen','gezwommen'],['eet','eten','at','aten','gegeten'],['fiets','fietsen'],['ijs','ijsje','ijsjes']];
   return groups.find(g=>g.includes(w))?.[0]||w.replace(/(?:en|e)$/,'');
  };
- const temporalAux=new Set(['had','hadden','hebt','hebben','heeft','ben','bent','zijn','geweest','bij','jouw','mijn','ons','onze','hun','uw']);
+ const temporalAux=new Set(['had','hadden','hebt','waren','klaar','hebben','heeft','ben','bent','zijn','geweest','bij','jouw','mijn','ons','onze','hun','uw']);
  const tokens=t=>[...new Set((norm(t).match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1&&!temporalAux.has(w)&&(!stop.has(w)||/^(kreeg|krijg|gekregen|at|aten|gegeten|ontving|ontvangen)$/.test(w))).map(canonical))];
  const direction=/^(voor|voordat)$/.test(afterEvent[1])?-1:1;
  let event=afterEvent[2];
@@ -452,8 +465,13 @@ if(afterEvent){
  event=event.replace(/\b(?:je|jij|jullie|we|wij) uit (?:het water|het zwembad|de zee) (?:kwam|kwamen)\b/g,'zwemmen').replace(/\b(?:klaar|afgelopen|gestopt|afgerond)\b/g,'').replace(/\b(?:was|waren|bent|zijn|met|ging|gingen)\b/g,'');
  // Gift references require explicit gift or birthday context; do not infer a gift from arbitrary receipt.
  const giftReference=/\b(?:cadeau(?:tje)?|geschenk|presentje)\b/.test(event);
+ // A trailing place/topic qualifier identifies the memory, not the event sentence.
+ const qualifier=event.match(/\s+(?:in|op|tijdens|bij)\s+(.+)$/);
+ const topicWords=qualifier?words(qualifier[1]):[];
+ const topicMatches=topicWords.length?memories.filter(m=>topicWords.every(w=>words(memoryLines(m)[0]||'').includes(w))):[];
+ if(topicMatches.length===1){event=event.slice(0,qualifier.index);if(active!==topicMatches[0]){active=topicMatches[0];position=-1;topicContext=null;remember(active);}}
  const terms=tokens(event);
- const eligible=m=>!giftReference||/\b(?:verjaardag|cadeau(?:tje)?|geschenk|presentje)\b/i.test(m.text);
+ const eligible=m=>(topicMatches.length!==1||m===topicMatches[0])&&(!giftReference||/\b(?:verjaardag|cadeau(?:tje)?|geschenk|presentje)\b/i.test(m.text));
  const locate=m=>eligible(m)?memoryLines(m).map((line,i)=>({line,i})).filter(({line})=>terms.length&&terms.every(t=>tokens(line).includes(t))):[];
  // Prefer current context; switch only when another memory uniquely contains the event.
  let matches=active?locate(active):[];
