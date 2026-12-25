@@ -54,6 +54,14 @@ function sentence(t){return t.charAt(0).toUpperCase()+t.slice(1).replace(/[.!?]+
 function joinDutch(items){return items.length<2?items.join(''):items.slice(0,-1).join(', ')+' en '+items.at(-1);}
 function foodObject(line){const x=line.match(/^(?:(?:Daarna|Vervolgens|Toen|Later) )?(?:ging ik|gingen we|ik ging|we gingen) (.+?) eten[.!?]?$/i)||line.match(/^(?:(?:Daarna|Vervolgens|Toen|Later) )?(?:at ik|aten we|aten wij|ik at|we aten|wij aten) (.+?)[.!?]?$/i);return x?x[1]:null;}
 function foodClause(m){const lines=memoryLines(m).filter(x=>/\b(?:at|aten|eten|gegeten)\b/i.test(x));const label=memoryLabel(m);if(!lines.length||!label)return null;const objects=lines.map(foodObject);if(!objects.every(Boolean))return null;const plural=lines.map(x=>/\b(?:aten we|aten wij|we aten|wij aten|gingen we|we gingen)\b/i.test(x));if(!plural.every(x=>x===plural[0]))return null;const place=label.startsWith('mijn vakantie in ')?'In '+label.slice('mijn vakantie in '.length):label.startsWith('mijn verjaardag in ')?'Op mijn verjaardag':label.startsWith('mijn bezoek aan ')?'Tijdens '+label:null;if(!place)return null;return place+' '+(plural[0]?'aten we ':'at ik ')+joinDutch(objects);}
+function withContext(m,t){
+ const label=memoryLabel(m);if(!label)return t;
+ const prefix=label.startsWith('mijn vakantie in ')?'In '+label.slice('mijn vakantie in '.length):label.startsWith('mijn verjaardag')?'Op mijn verjaardag':'Tijdens '+label;
+ if(t.toLowerCase().includes(label.toLowerCase())||t.startsWith('Bij '+label+':'))return t;
+ const patterns=[[/^Ik ging (.+)$/i,'ging ik '],[/^Ik kreeg (.+)$/i,'kreeg ik '],[/^Eerst bekeken we (.+)$/i,'bekeken we eerst '],[/^Vervolgens gingen we (.+)$/i,'gingen we vervolgens '],[/^Aan het einde van de dag kocht ik (.+)$/i,'kocht ik aan het einde van de dag ']];
+ for(const [re,verb] of patterns){const hit=t.match(re);if(hit)return sentence(prefix+' '+verb+hit[1]);}
+ return t;
+}
 function compareGroup(group,mode='both'){
  const food=/\b(?:at|aten|eten|gegeten)\b/i, drink=/\b(?:dronk|dronken|drinken|gedronken)\b/i;
  const shared=[];
@@ -68,7 +76,13 @@ function compareGroup(group,mode='both'){
  const describe=m=>naturalExcerpt(m.text);
  const difference=group.map(describe).join(' ');
  if(mode==='same')return shared.join(' ')||'Ik kan op basis van deze opgeslagen herinneringen geen duidelijke overeenkomst benoemen.';
- if(mode==='different')return group.map((m,i)=>{const label=memoryLabel(m);const lines=memoryLines(m).slice(1);const activity=lines.find(x=>!foodObject(x));const food=foodClause(m);return (i?'Daarentegen: ':'')+(label?sentence(label)+' ':'')+[activity,food?sentence(food):null].filter(Boolean).join(' ')||naturalExcerpt(m.text);}).join(' ');
+ if(mode==='different')return group.map(m=>{
+  const label=memoryLabel(m), lines=memoryLines(m).slice(1), activity=lines.find(x=>!foodObject(x)), food=foodClause(m);
+  if(!label||!activity)return naturalExcerpt(m.text);
+  const first=withContext(m,activity);
+  const meal=food&&food.match(/\b(at ik|aten we) (.+)$/i);
+  return meal?sentence(first.replace(/[.!?]+$/,'')+' en '+(meal[1]==='at ik'?'at ik ':'aten we ')+meal[2]):first;
+ }).join(' Daar staat tegenover: ');
  return (shared.length?shared.join(' ')+' ':'')+difference;
 }
 function compareMemories(a,b,mode='both'){return compareGroup([a,b],mode);}
@@ -181,6 +195,8 @@ window.fy46Selected=null;
 window.fy50OnlyNew=false;
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ').trim();
 if(!q)return 'Typ eerst een vraag.';
+ // V7.4.5: recognize conversation overview intent from topic and discussion cues.
+ if(!clarified && /\b(?:onderwerpen|herinneringen|gesprek|gesprekken)\b/.test(q) && /\b(?:besproken|bespraken|gepraat|gesproken|samenvatten|samenvatting)\b/.test(q) && /\b(?:we|wij|ons|onze|samen)\b/.test(q) && /^(?:kun|kan|wil|zou|welke|wat|over welke|geef|vertel|vat)\b/.test(q) && !/\b(?:eerste|laatste|vorige|net|zojuist|uitgebreid|verschil|gemeen)\b/.test(q))q='waar hebben we het over gehad';
  // V7.3.5: normalize equivalent question forms before routing.
  q=q.replace(/^(?:en )?waar (?:was|waren) (?:dat|het) (?:ook al weer|ook alweer|alweer|nog eens)$/,'waar was dat');
  q=q.replace(/^wat (?:heb|hebt|hebben) (je|jij|jullie|we|wij) gegeten\b/,'wat at $1').replace(/^waar hebben (we|wij) het (?:allemaal|precies) over gehad$/,'waar hebben $1 het over gehad');
@@ -233,12 +249,14 @@ if(!q)return 'Typ eerst een vraag.';
      const subject=part.match(/^welke (kleur|smaak) had (.+?)(?: die | dat |$)/);if(subject)result='Welke '+subject[1]+' '+subject[2].replace(/\b(?:je|jouw)\b/g,'mijn').replace(/\bspanje\b/g,'Spanje').replace(/\bamsterdam\b/g,'Amsterdam').replace(/\brotterdam\b/g,'Rotterdam')+' had, zou ik zo even niet weten.';
     }
     if(label&&/\b(?:nadat|voordat|na het|voor het)\b/.test(part)&&/^(?:Daarna|Daarvoor)\b/.test(result)){
-     const lead=result.startsWith('Daarna')?'Daarna':'Daarvoor';
-     result='Bij '+label+': '+result.charAt(0).toLowerCase()+result.slice(1);
+     const temporal=result.match(/^(Daarna|Daarvoor) (aten we|ging ik|gingen we|kocht ik) (.+)$/);
+     if(temporal)result=sentence('Tijdens '+label+' '+temporal[2]+' '+temporal[1].toLowerCase()+' '+temporal[3]);
+     else result='Bij '+label+': '+result.charAt(0).toLowerCase()+result.slice(1);
     }
     if(!out.includes(result)){out.push(result);contexts.push(active);}previous=part;
    }
-   return out.join(' ');
+   const mixed=new Set(contexts.filter(Boolean)).size>1;
+   return out.map((r,i)=>mixed&&contexts[i]?withContext(contexts[i],r):r).join(' ');
   }
  }
  // V7.2: compare two explicitly identified memories using stored facts only.
