@@ -4,8 +4,10 @@ const ask=document.getElementById('memoryAsk');
 const question=document.getElementById('memoryQuestion');
 const reply=document.getElementById('demoReply');
 let active=null, position=-1, topicContext=null;
-let visited=[], firstVisited=[], lastComparison=[];
-function remember(m){if(m){if(!firstVisited.includes(m))firstVisited.push(m);if(visited.at(-1)!==m){visited.push(m);if(visited.length>100)visited.shift();}}}
+let visited=[], firstVisited=[], lastComparison=[], discussed=[];
+function noteTopic(key,label,m=null){if(!discussed.some(x=>x.key===key))discussed.push({key,label,m});}
+function overview(){return discussed.filter(x=>!x.m||data.includes(x.m)).map(x=>x.label);}
+function remember(m){if(m){noteTopic(m,(memoryLabel(m)||memoryLines(m)[0]).replace(/[.!?]+$/,''),m);if(!firstVisited.includes(m))firstVisited.push(m);if(visited.at(-1)!==m){visited.push(m);if(visited.length>100)visited.shift();}}}
 const personalityKey='fyPersonality26';
 const styleField=document.createElement('select');
 styleField.id='fyPersonality';
@@ -124,21 +126,11 @@ function clarificationOptions(){
  const labels=[...new Set(data.filter(m=>m.type==='moments'&&typeof m.text==='string').map(m=>m.text.split(/[.!?\n]/)[0].trim()).filter(Boolean))].slice(0,4);
  return labels.length?' Bijvoorbeeld: '+labels.map(x=>x.replace(/\s*\/\s*/g,', ').trim()).join('. ')+'.':'';
 }
-function resetSession(){pendingOffer=null;spoken.clear();offered.clear();lastDialogueAnswer="";Object.keys(counts).forEach(k=>delete counts[k]);pendingClarification=null;reset();visited=[];firstVisited=[];lastComparison=[];window.fy461Last=null;window.fy50Opened?.clear();}
+function resetSession(){pendingOffer=null;spoken.clear();offered.clear();lastDialogueAnswer="";Object.keys(counts).forEach(k=>delete counts[k]);pendingClarification=null;reset();visited=[];firstVisited=[];lastComparison=[];discussed=[];window.fy461Last=null;window.fy50Opened?.clear();}
 // V5.5: conservative whole-question paraphrases; retain explicit topic words.
 function naturalQuestion(raw){
  const corrected=raw.replace(/\b(?:waneer|waner|wanneer)\b/gi,'wanneer');
  const q=norm(corrected.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ');
- // V7.6: bounded conversational paraphrases, without changing compound questions.
- const dialogueVariants=[
- [/^(?:en )?(?:wat gebeurde er toen precies|wat gebeurde er toen verder|wat gebeurde er daarna dan|wat gebeurde er toen|wat gebeurde er vervolgens|hoe ging die dag verder|en toen dan)$/, 'wat deed je daarna'],
- [/^(?:en )?(?:wat deed je op die dag|wat deed je die dag|wat heb je die dag gedaan|wat deed je daar eigenlijk|wat deed je daar dan)$/, 'wat deed je daar'],
- [/^(?:en )?(?:waar was je die dag|waar was je op dat moment|waar was dat ook alweer|waar speelde dit zich af)$/, 'waar was dat'],
- [/^(?:vertel (?:me |mij )?(?:eens )?(?:wat |iets )?meer over (?:die dag|dat moment|die gebeurtenis)|kun je (?:me |mij )?(?:wat |iets )?meer vertellen over (?:die dag|dat moment|die gebeurtenis)|hoe ging het daarna verder)$/, 'vertel eens wat meer'],
- [/^(?:wat bedoelde je daarmee|wat bedoel je daarmee|wat bedoelde je daar precies mee|kun je dat verduidelijken)$/, 'kun je dat herhalen']
- ];
- const dialogueMatch=dialogueVariants.find(([re])=>re.test(q));
- if(dialogueMatch)return dialogueMatch[1];
  const variants=[
  [/^(?:(?:kun|kan|wil|zou) (?:je|jij) (?:dat|het|je laatste antwoord) (?:nog (?:een keer|eens|maals) |opnieuw )?(?:zeggen|herhalen)(?: kunnen)?|zeg (?:dat|het) nog (?:een keer|eens)|herhaal (?:je laatste antwoord|het laatste antwoord))$/, 'kun je dat herhalen'],
  [/^(?:wat was|welke was) (?:de|onze) (eerste|tweede|derde|laatste|vorige) herinnering (?:waarover (?:we|wij) (?:spraken|praatten|hebben gesproken)|waar (?:we|wij) het over (?:hadden|hebben gehad)|die (?:we|wij) (?:bespraken|hebben besproken))$/, ''],
@@ -167,8 +159,14 @@ function answer(raw){
  }else if(pendingOffer&&/^(?:nee(?: bedankt| liever niet| dank je| dankjewel)?|laat maar|liever niet|hoeft niet)$/.test(q)){pendingOffer=null;result='Prima, we kunnen ook over iets anders praten.';window.fy46Selected=window.fy461Last||null;}
  else {if(!repeat)pendingOffer=null;result=answerOriginal(raw);}
  if(active&&data.includes(active)){const seen=spoken.get(active)||new Set();for(const line of memoryLines(active))if(result.includes(line))seen.add(line);spoken.set(active,seen);}
+ const source=window.fy46Selected;
+ if(source&&typeof source.text==='string'&&source.text.trim()&&result.includes(source.text.trim())){
+  const label=source.text.trim().split(/[.!?\n]/)[0].trim();
+  noteTopic('source:'+norm(source.text),label);
+ }
  return result;
 }
+
 function answerOriginal(raw){
 const clean=norm(raw.trim()).replace(/[!?.,]+$/g,'').trim();
 if(!clean)return 'Typ eerst een vraag.';
@@ -355,7 +353,7 @@ if(/^(?:waar hadden (?:we|wij) het (?:net|zojuist) over|waar hebben (?:we|wij) h
  return recent?'We hadden het net over deze herinnering. '+recent.text.split(/[.!?\n]/)[0].trim()+'.':'We hebben nog geen levensmomenten besproken.';
 }
 if(/^(?:welke herinneringen hebben (?:we|wij) besproken|waar hebben (?:we|wij) het over gehad|over welke herinneringen hebben (?:we|wij) gepraat|wat hebben (?:we|wij) besproken|(?:kun|kan|zou) (?:je|jij) ons gesprek (?:kort )?samenvatten(?: kunnen)?|vat ons gesprek (?:kort )?samen|waar hadden (?:we|wij) het over)$/.test(q)){
- return first.length?'We hebben deze herinneringen besproken: '+joinDutch(first.map(m=>(memoryLabel(m)||memoryLines(m)[0]).replace(/[.!?]+$/,'')))+'.':'We hebben nog geen levensmomenten besproken.';
+ const labels=overview();return labels.length?'We hebben deze onderwerpen besproken: '+labels.join('; ')+'.':'We hebben nog geen levensmomenten besproken.';
 }
 // V6.6.2: distinguish explicit favorite-detail questions from story recall.
 const favoriteDetail=q.match(/^(?:en )?(?:wat|welk(?:e)?) (?:was|is|waren|zijn) (?:je|jouw) favoriete (restaurant|hotel|strand|gerecht|drankje|winkel|activiteit|plek|kleur|muziek|liedje|film|boek)(?: (.+))?$/);
