@@ -184,6 +184,22 @@ if(!q)return 'Typ eerst een vraag.';
  // V7.3.5: normalize equivalent question forms before routing.
  q=q.replace(/^(?:en )?waar (?:was|waren) (?:dat|het) (?:ook al weer|ook alweer|alweer|nog eens)$/,'waar was dat');
  q=q.replace(/^wat (?:heb|hebt|hebben) (je|jij|jullie|we|wij) gegeten\b/,'wat at $1').replace(/^waar hebben (we|wij) het (?:allemaal|precies) over gehad$/,'waar hebben $1 het over gehad');
+ // V7.4.3: directional comparison, before independent clause routing.
+ if(!clarified){
+  const directional=q.match(/^wat (?:deed|at) (?:je|jij) (.+?) wat (?:je|jij) niet (?:deed|at) (.+)$/);
+  if(directional){
+   const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
+   const resolve=term=>{const k=words(term);const ranked=pool.map(m=>({m,n:k.filter(w=>words(memoryLines(m)[0]||'').includes(w)).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n);return ranked.length&&ranked[0].n!==ranked[1]?.n?ranked[0].m:null;};
+   const a=resolve(directional[1]),b=resolve(directional[2]);
+   if(!a||!b||a===b)return 'Welke twee verschillende herinneringen bedoel je?';
+   lastComparison=[a,b];remember(a);remember(b);active=a;position=-1;topicContext=null;
+   const key=line=>{const f=foodObject(line);if(f)return 'eten '+norm(f);return norm(line).replace(/^(?:daarna|vervolgens|toen|eerst|later)\s+/,'').replace(/[.!?]+$/,'');};
+   const other=new Set(memoryLines(b).slice(1).map(key));
+   const lines=memoryLines(a).slice(1).filter(x=>!other.has(key(x))&&(!/^wat at/.test(q)||foodObject(x)));
+   if(!lines.length)return 'Ik kan op basis van de opgeslagen herinneringen geen duidelijk verschil benoemen.';
+   return 'Bij '+(memoryLabel(a)||'de eerste herinnering')+' staat: '+lines.join(' ')+' Bij '+(memoryLabel(b)||'de tweede herinnering')+' staat dit niet vermeld.';
+  }
+ }
  // V7.4.1: route explicit independent clauses before whole-question keyword rules.
  if(!clarified){
   const clauses=q.split(/\s*(?:[;?]|,\s*(?:en\s+)?|\s+(?:en ook|en|maar))\s*(?=(?:wat|waar|met wie|wie|welke|welk|hoe|wanneer|waarom)\b)/).map(x=>x.trim()).filter(Boolean);
@@ -209,7 +225,11 @@ if(!q)return 'Typ eerst een vraag.';
     const label=active&&memoryLabel(active);
     if(label&&/^wat (?:at|aten)\b/.test(part)&&foodClause(active))result=sentence(foodClause(active));
     if(label&&/^welke (?:kleur|smaak)\b/.test(part)&&result==='Dat zou ik zo even niet weten.'){
-     const subject=part.match(/^welke (kleur|smaak) had (.+?)(?: die | dat |$)/);if(subject)result='Welke '+subject[1]+' '+subject[2]+' had, zou ik zo even niet weten.';
+     const subject=part.match(/^welke (kleur|smaak) had (.+?)(?: die | dat |$)/);if(subject)result='Welke '+subject[1]+' '+subject[2].replace(/\b(?:je|jouw)\b/g,'mijn').replace(/\bspanje\b/g,'Spanje').replace(/\bamsterdam\b/g,'Amsterdam').replace(/\brotterdam\b/g,'Rotterdam')+' had, zou ik zo even niet weten.';
+    }
+    if(label&&/\b(?:nadat|voordat|na het|voor het)\b/.test(part)&&/^(?:Daarna|Daarvoor)\b/.test(result)){
+     const lead=result.startsWith('Daarna')?'Daarna':'Daarvoor';
+     result='Bij '+label+': '+result.charAt(0).toLowerCase()+result.slice(1);
     }
     if(!out.includes(result)){out.push(result);contexts.push(active);}previous=part;
    }
