@@ -68,7 +68,7 @@ function compareGroup(group,mode='both'){
  const describe=m=>naturalExcerpt(m.text);
  const difference=group.map(describe).join(' ');
  if(mode==='same')return shared.join(' ')||'Ik kan op basis van deze opgeslagen herinneringen geen duidelijke overeenkomst benoemen.';
- if(mode==='different')return difference;
+ if(mode==='different')return group.map((m,i)=>{const label=memoryLabel(m);const lines=memoryLines(m).slice(1);const activity=lines.find(x=>!foodObject(x));const food=foodClause(m);return (i?'Daarentegen: ':'')+(label?sentence(label)+' ':'')+[activity,food?sentence(food):null].filter(Boolean).join(' ')||naturalExcerpt(m.text);}).join(' ');
  return (shared.length?shared.join(' ')+' ':'')+difference;
 }
 function compareMemories(a,b,mode='both'){return compareGroup([a,b],mode);}
@@ -184,6 +184,11 @@ if(!q)return 'Typ eerst een vraag.';
  // V7.3.5: normalize equivalent question forms before routing.
  q=q.replace(/^(?:en )?waar (?:was|waren) (?:dat|het) (?:ook al weer|ook alweer|alweer|nog eens)$/,'waar was dat');
  q=q.replace(/^wat (?:heb|hebt|hebben) (je|jij|jullie|we|wij) gegeten\b/,'wat at $1').replace(/^waar hebben (we|wij) het (?:allemaal|precies) over gehad$/,'waar hebben $1 het over gehad');
+ q=q.replace(/^(?:kun|kan|wil|zou) (?:je|jij) (?:kort )?samenvatten waar (we|wij) het (?:allemaal |precies )?over hebben gehad$/,'waar hebben $1 het over gehad');
+ // V7.4.4: resolve explicit animal chronology through the existing event engine.
+ const animalTime=q.match(/^welke dieren zag (?:je|jij|jullie) (nadat|na|voordat|voor) (.+)$/);
+ if(animalTime){const event=animalTime[2].replace(/^het eten van /,'').replace(/^(?:je|jij|jullie) (?:de )?/,'').replace(/ (?:had|hadden|hebt) gegeten$/,'');return answerCore('wat deed je '+animalTime[1]+' '+event,clarified);}
+ if(/^(?:en )?wat deed je aan het einde van (?:die|de) dag$/.test(q)&&active){const end=memoryLines(active).filter(x=>/^(?:aan het einde|aan het eind|tot slot|als laatste)\b/i.test(x));if(end.length===1){position=memoryLines(active).indexOf(end[0]);return end[0];}}
  // V7.4.3: directional comparison, before independent clause routing.
  if(!clarified){
   const directional=q.match(/^wat (?:deed|at) (?:je|jij) (.+?) wat (?:je|jij) niet (?:deed|at) (.+)$/);
@@ -210,7 +215,7 @@ if(!q)return 'Typ eerst een vraag.';
     const k=words(part);const ranked=pool.map(m=>({m,n:k.filter(w=>words(memoryLines(m)[0]||'').includes(w)).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n);
     if(ranked.length&&ranked[0].n!==ranked[1]?.n){if(active!==ranked[0].m){active=ranked[0].m;position=-1;topicContext=null;}remember(active);}
     let result=null;
-    if(/^welke dieren\b/.test(part)&&active){
+    if(/^welke dieren zag (?:je|jij|jullie) (?:nadat|na|voordat|voor)\b/.test(part)){result=answerCore(part);}else if(/^welke dieren\b/.test(part)&&active){
      const lines=memoryLines(active);const animals=lines.map((line,i)=>({line,i})).filter(x=>/\b(?:bekeken|zagen|bezochten|gingen (?:we|wij) naar)\b/i.test(x.line)&&! /\b(dierentuin|park|museum)\b/i.test(x.line));
      const hit=/\b(?:eerste|eerst)\b/.test(part)?animals[0]:/\b(?:daarna|vervolgens)\b/.test(part)?animals.find(x=>x.i>position):animals.length===1?animals[0]:null;
      if(hit){position=hit.i;result=hit.line;}else result='Dat zou ik zo even niet weten.';
