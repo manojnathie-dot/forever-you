@@ -184,6 +184,33 @@ if(!q)return 'Typ eerst een vraag.';
  // V7.3.5: normalize equivalent question forms before routing.
  q=q.replace(/^(?:en )?waar (?:was|waren) (?:dat|het) (?:ook al weer|ook alweer|alweer|nog eens)$/,'waar was dat');
  q=q.replace(/^wat (?:heb|hebt|hebben) (je|jij|jullie|we|wij) gegeten\b/,'wat at $1').replace(/^waar hebben (we|wij) het (?:allemaal|precies) over gehad$/,'waar hebben $1 het over gehad');
+ // V7.4.1: route explicit independent clauses before whole-question keyword rules.
+ if(!clarified){
+  const clauses=q.split(/\s*(?:[;?]|,\s*(?:en\s+)?|\s+(?:en ook|en|maar))\s*(?=(?:wat|waar|met wie|wie|welke|welk|hoe|wanneer|waarom)\b)/).map(x=>x.trim()).filter(Boolean);
+  if(clauses.length>1&&clauses.every(x=>/^(?:wat|waar|met wie|wie|welke|welk|hoe|wanneer|waarom)\b/.test(x))){
+   const out=[];let previous='';
+   for(let part of clauses){
+    const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
+    const k=words(part);const ranked=pool.map(m=>({m,n:k.filter(w=>words(memoryLines(m)[0]||'').includes(w)).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n);
+    if(ranked.length&&ranked[0].n!==ranked[1]?.n){if(active!==ranked[0].m){active=ranked[0].m;position=-1;topicContext=null;}remember(active);}
+    let result=null;
+    if(/^welke dieren\b/.test(part)&&active){
+     const lines=memoryLines(active);const animals=lines.map((line,i)=>({line,i})).filter(x=>/\b(?:bekeken|zagen|bezochten|gingen (?:we|wij) naar)\b/i.test(x.line)&&! /\b(dierentuin|park|museum)\b/i.test(x.line));
+     const hit=/\b(?:eerste|eerst)\b/.test(part)?animals[0]:/\b(?:daarna|vervolgens)\b/.test(part)?animals.find(x=>x.i>position):animals.length===1?animals[0]:null;
+     if(hit){position=hit.i;result=hit.line;}else result='Dat zou ik zo even niet weten.';
+    }else if(active&&/^wat (?:at|aten)\b/.test(part)){
+     const hits=memoryLines(active).filter(x=>foodObject(x));result=hits.length?hits.join(' '):'Dat zou ik zo even niet weten.';
+    }else if(active&&/^welke (?:kleur|smaak)\b/.test(part)){
+     result=answerCore(part,active);
+    }else if(active&&/^wat (?:kocht|kochten)\b/.test(part)){
+     const hits=memoryLines(active).filter(x=>/\b(?:kocht|kochten|gekocht)\b/i.test(x));result=hits.length===1?hits[0]:'Dat zou ik zo even niet weten.';
+    }else result=answerCore(naturalQuestion(part.replace(/^met wie (ging|gingen) (je|jij|jullie|we|wij) daarheen$/,'met wie $1 $2 daar')));
+    if(active&&pool.includes(active)){const seen=spoken.get(active)||new Set();for(const line of memoryLines(active))if(result.includes(line))seen.add(line);spoken.set(active,seen);}
+    if(!out.includes(result))out.push(result);previous=part;
+   }
+   return out.join(' ');
+  }
+ }
  // V7.2: compare two explicitly identified memories using stored facts only.
  if(!clarified){
   if(/^(?:welke van die twee herinneringen bedoelde je|welke twee herinneringen bedoel(?:de)? je)$/.test(q)&&lastComparison.length===2&&lastComparison.every(m=>data.includes(m)))return 'Ik bedoelde beide herinneringen: '+lastComparison.map(m=>memoryLines(m)[0]).join(' ');
