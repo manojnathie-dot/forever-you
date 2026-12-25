@@ -188,7 +188,7 @@ if(!q)return 'Typ eerst een vraag.';
  if(!clarified){
   const clauses=q.split(/\s*(?:[;?]|,\s*(?:en\s+)?|\s+(?:en ook|en|maar))\s*(?=(?:wat|waar|met wie|wie|welke|welk|hoe|wanneer|waarom)\b)/).map(x=>x.trim()).filter(Boolean);
   if(clauses.length>1&&clauses.every(x=>/^(?:wat|waar|met wie|wie|welke|welk|hoe|wanneer|waarom)\b/.test(x))){
-   const out=[];let previous='';
+   const out=[];let previous='';const contexts=[];
    for(let part of clauses){
     const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
     const k=words(part);const ranked=pool.map(m=>({m,n:k.filter(w=>words(memoryLines(m)[0]||'').includes(w)).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n);
@@ -199,14 +199,19 @@ if(!q)return 'Typ eerst een vraag.';
      const hit=/\b(?:eerste|eerst)\b/.test(part)?animals[0]:/\b(?:daarna|vervolgens)\b/.test(part)?animals.find(x=>x.i>position):animals.length===1?animals[0]:null;
      if(hit){position=hit.i;result=hit.line;}else result='Dat zou ik zo even niet weten.';
     }else if(active&&/^wat (?:at|aten)\b/.test(part)){
-     const hits=memoryLines(active).filter(x=>foodObject(x));result=hits.length?hits.join(' '):'Dat zou ik zo even niet weten.';
+     const hits=memoryLines(active).filter(x=>foodObject(x));result=hits.length?hits.join(' '):'Dat zou ik zo even niet weten.';if(hits.length)position=memoryLines(active).indexOf(hits.at(-1));
     }else if(active&&/^welke (?:kleur|smaak)\b/.test(part)){
      result=answerCore(part,active);
     }else if(active&&/^wat (?:kocht|kochten)\b/.test(part)){
      const hits=memoryLines(active).filter(x=>/\b(?:kocht|kochten|gekocht)\b/i.test(x));result=hits.length===1?hits[0]:'Dat zou ik zo even niet weten.';
     }else result=answerCore(naturalQuestion(part.replace(/^met wie (ging|gingen) (je|jij|jullie|we|wij) daarheen$/,'met wie $1 $2 daar')));
     if(active&&pool.includes(active)){const seen=spoken.get(active)||new Set();for(const line of memoryLines(active))if(result.includes(line))seen.add(line);spoken.set(active,seen);}
-    if(!out.includes(result))out.push(result);previous=part;
+    const label=active&&memoryLabel(active);
+    if(label&&/^wat (?:at|aten)\b/.test(part)&&foodClause(active))result=sentence(foodClause(active));
+    if(label&&/^welke (?:kleur|smaak)\b/.test(part)&&result==='Dat zou ik zo even niet weten.'){
+     const subject=part.match(/^welke (kleur|smaak) had (.+?)(?: die | dat |$)/);if(subject)result='Welke '+subject[1]+' '+subject[2]+' had, zou ik zo even niet weten.';
+    }
+    if(!out.includes(result)){out.push(result);contexts.push(active);}previous=part;
    }
    return out.join(' ');
   }
