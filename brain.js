@@ -129,6 +129,16 @@ function resetSession(){pendingOffer=null;spoken.clear();offered.clear();lastDia
 function naturalQuestion(raw){
  const corrected=raw.replace(/\b(?:waneer|waner|wanneer)\b/gi,'wanneer');
  const q=norm(corrected.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ');
+ // V7.6: bounded conversational paraphrases, without changing compound questions.
+ const dialogueVariants=[
+ [/^(?:en )?(?:wat gebeurde er toen precies|wat gebeurde er toen verder|wat gebeurde er daarna dan|wat gebeurde er toen|wat gebeurde er vervolgens|hoe ging die dag verder|en toen dan)$/, 'wat deed je daarna'],
+ [/^(?:en )?(?:wat deed je op die dag|wat deed je die dag|wat heb je die dag gedaan|wat deed je daar eigenlijk|wat deed je daar dan)$/, 'wat deed je daar'],
+ [/^(?:en )?(?:waar was je die dag|waar was je op dat moment|waar was dat ook alweer|waar speelde dit zich af)$/, 'waar was dat'],
+ [/^(?:vertel (?:me |mij )?(?:eens )?(?:wat |iets )?meer over (?:die dag|dat moment|die gebeurtenis)|kun je (?:me |mij )?(?:wat |iets )?meer vertellen over (?:die dag|dat moment|die gebeurtenis)|hoe ging het daarna verder)$/, 'vertel eens wat meer'],
+ [/^(?:wat bedoelde je daarmee|wat bedoel je daarmee|wat bedoelde je daar precies mee|kun je dat verduidelijken)$/, 'kun je dat herhalen']
+ ];
+ const dialogueMatch=dialogueVariants.find(([re])=>re.test(q));
+ if(dialogueMatch)return dialogueMatch[1];
  const variants=[
  [/^(?:(?:kun|kan|wil|zou) (?:je|jij) (?:dat|het|je laatste antwoord) (?:nog (?:een keer|eens|maals) |opnieuw )?(?:zeggen|herhalen)(?: kunnen)?|zeg (?:dat|het) nog (?:een keer|eens)|herhaal (?:je laatste antwoord|het laatste antwoord))$/, 'kun je dat herhalen'],
  [/^(?:wat was|welke was) (?:de|onze) (eerste|tweede|derde|laatste|vorige) herinnering (?:waarover (?:we|wij) (?:spraken|praatten|hebben gesproken)|waar (?:we|wij) het over (?:hadden|hebben gehad)|die (?:we|wij) (?:bespraken|hebben besproken))$/, ''],
