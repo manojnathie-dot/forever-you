@@ -1705,7 +1705,7 @@ footer.textContent=
 })();
 </script>
 
-<script src="brain.js?v=751"></script>
+<script src="brain.js?v=752"></script>
 <script>
 (function(){
 const key='fyTraining27';
@@ -1967,7 +1967,7 @@ function show(){const list=g('List');list.replaceChildren();const a=state.sessio
 function restore(greet=false){const a=state.sessions[state.current];window.fy461Last=null;window.fy44RestoreContext?.(a.map(x=>x.q));question.value=greet?'':(a.at(-1)?.q||'');window.speechSynthesis?.cancel();reply.style.boxShadow='';window.fy452Silent=!greet;reply.textContent=a.length?a[a.length-1].a:'Hallo, waar wil je vandaag over praten?';queueMicrotask(()=>{window.fy452Silent=false;});window.fy461RestoreSource?.(a.at(-1));}
 function startNew(){if(state.sessions[state.current].length){state.sessions.push([]);state.current=state.sessions.length-1;}restore(true);render();status('Nieuw gesprek gestart.');}
 function status(t){g('Status').textContent=save()?t:'Opslaan mislukt. Geschiedenis is alleen tijdelijk beschikbaar.';}
-window.fy44Record=(q,a)=>{state.sessions[state.current].push({q,a,source:window.fy46Selected?{source:window.fy46Selected.source,id:window.fy46Selected.id,title:window.fy46Selected.title}:null});render();status('Gesprek lokaal opgeslagen.');};
+window.fy44Record=(q,a)=>{state.sessions[state.current].push({q,a,source:window.fy46Selected?{source:window.fy46Selected.source,id:window.fy46Selected.id,title:window.fy46Selected.title,combinedSources:window.fy46Selected.combinedSources}:null});render();status('Gesprek lokaal opgeslagen.');};
 g('Select').onchange=show;
 g('Resume').onclick=()=>{state.current=Number(g('Select').value);restore();render();status('Gesprek hervat.');};
 g('New').onclick=startNew;
@@ -2016,7 +2016,7 @@ window.fy461Videos=x=>{if(x?.source!=='Interviewantwoorden')return [];const all=
 let shown=null;
 window.fy50Opened=new Set();
 const group=x=>{const r=(window.fy38InterviewTexts||[]).find(r=>r.id===x?.id);return x?.source==='Interviewantwoorden'&&r?JSON.stringify([r.topic,r.question]):null;};
-function display(x){clear();shown=x;if(!x)return;panel.hidden=false;const label=document.createElement('p');label.className='note';label.textContent='Bron: '+x.source;panel.append(label);
+function display(x){clear();shown=x;if(!x)return;panel.hidden=false;const label=document.createElement('p');label.className='note';label.textContent=(x.combinedSources?.length>1?'Bronnen: '+x.combinedSources.join(', '):'Bron: '+x.source);panel.append(label);
 const videos=[...new Map(window.fy461Videos(x).map(row=>[row.id,row])).values()];
 for(const [i,row] of videos.entries()){
  if(window.fy50OnlyNew&&window.fy50Opened.has(row.id))continue;
@@ -2044,7 +2044,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V7.5.1 · Conversation Summary Fix';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V7.5.2 · Multi-Source Memory Fix';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}

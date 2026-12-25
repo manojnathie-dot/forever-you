@@ -231,10 +231,11 @@ if(!q)return 'Typ eerst een vraag.';
  }
  // V7.4.1: route explicit independent clauses before whole-question keyword rules.
  if(!clarified){
-  const clauses=q.split(/\s*(?:[;?]|,\s*(?:en\s+)?|\s+(?:en ook|en|maar))\s*(?=(?:wat|waar|met wie|wie|welke|welk|hoe|wanneer|waarom)\b)/).map(x=>x.trim()).filter(Boolean);
-  if(clauses.length>1&&clauses.every(x=>/^(?:wat|waar|met wie|wie|welke|welk|hoe|wanneer|waarom)\b/.test(x))){
-   const out=[];let previous='';const contexts=[];
+  const clauses=q.split(/\s*(?:[;?]|,\s*(?:en\s+)?|\s+(?:en ook|en|maar))\s*(?=(?:wat|waar|met wie|wie|welke|welk|hoe|wanneer|waarom|van welke|heb je|hebt je|is er|zijn er)\b)/).map(x=>x.trim()).filter(Boolean);
+  if(clauses.length>1&&clauses.every(x=>/^(?:wat|waar|met wie|wie|welke|welk|hoe|wanneer|waarom|van welke|heb je|hebt je|is er|zijn er)\b/.test(x))){
+   const out=[];let previous='';const contexts=[], sources=[]; let videoSource=null;
    for(let part of clauses){
+    window.fy46Selected=null; window.fy50OnlyNew=false;
     const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
     const k=words(part);const ranked=pool.map(m=>({m,n:k.filter(w=>words(memoryLines(m)[0]||'').includes(w)).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n);
     if(ranked.length&&ranked[0].n!==ranked[1]?.n){if(active!==ranked[0].m){active=ranked[0].m;position=-1;topicContext=null;}remember(active);}
@@ -261,10 +262,15 @@ if(!q)return 'Typ eerst een vraag.';
      if(temporal)result=sentence('Tijdens '+label+' '+temporal[2]+' '+temporal[1].toLowerCase()+' '+temporal[3]);
      else result='Bij '+label+': '+result.charAt(0).toLowerCase()+result.slice(1);
     }
-    if(!out.includes(result)){out.push(result);contexts.push(active);}previous=part;
+    const selected=window.fy46Selected;
+    if(selected){sources.push(selected);if(window.fy461Videos?.(selected)?.length)videoSource=selected;
+      if(selected.text&&result.includes(selected.text.trim()))noteTopic('source:'+norm(selected.text),selected.text.trim().split(/[.!?\n]/)[0].trim());}
+    if(!out.includes(result)){out.push(result);contexts.push(selected?null:active);}previous=part;
    }
    const mixed=new Set(contexts.filter(Boolean)).size>1;
-   return out.map((r,i)=>mixed&&contexts[i]?withContext(contexts[i],r):r).join(' ');
+   window.fy46Selected=videoSource||sources.at(-1)||null;
+   if(window.fy46Selected)window.fy46Selected={...window.fy46Selected,combinedSources:[...new Set([...contexts.some(Boolean)?['Levensmomenten']:[],...sources.map(x=>x.source)])]};
+   return out.map((r,i)=>mixed&&contexts[i]?withContext(contexts[i],r):r).map(r=>/[.!?]$/.test(r)?r:r+'.').join(' ');
   }
  }
  // V7.2: compare two explicitly identified memories using stored facts only.
@@ -440,7 +446,15 @@ q=q.replace(/^(?:kun je (?:me )?vertellen|zou je (?:me )?kunnen vertellen) (?:ov
 
 // V4.9: contextual video availability and viewing requests.
 if(/\b(film(?:pje)?s?|filmpjes|video(?:s)?|opname(?:s)?)\b/.test(q)&&/\b(zien|bekijken|afspelen|tonen|laat|toon|open|heb|heeft|is|zijn|bestaat|beschikbaar|andere|nog)\b/.test(q)){
- const x=window.fy461Last;
+ const subject=q.match(/\b(?:video(?:s)?|film(?:pje)?s?|filmpjes|opname(?:s)?)\s+(?:van|over|bij)\s+(.+)$/);
+ let x=window.fy461Last;
+ if(subject&&!/^(?:dat|dit|die|deze|het|daarvan)$/.test(subject[1])){
+  const keys=words(subject[1]);
+  const hits=(window.fy38InterviewTexts||[]).filter(r=>keys.length&&keys.every(k=>words((r.question||'')+' '+(r.text||'')).includes(k)));
+  const groups=new Set(hits.map(r=>JSON.stringify([r.topic,r.question])));
+  x=groups.size===1?{...hits.find(r=>r.text)||hits[0],source:'Interviewantwoorden'}:null;
+  if(!x)return 'Ik kan geen unieke interviewvideo over dat onderwerp vinden.';
+ }
  const videos=window.fy461Videos?.(x)||[];
  window.fy46Selected=x||null;
  if(!videos.length)return 'Bij het vorige antwoord is geen beschikbare interviewvideo gevonden.';
@@ -505,7 +519,7 @@ if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(
  if(!follow){
  const generic=new Set(['altijd','moet','vind','vindt','grappig','grappige','lachen','lach','humor','hou','houd','houden']);
  const specific=words(q).filter(w=>!generic.has(w));
- const score=x=> (norm(x.title||'').replace(/[!?.,]+$/g,'').trim()===q?100:0)+specific.filter(w=>words((x.title||'')+' '+x.text).includes(w)).length*10;
+ const score=x=> (/^(?:van welke humor|van wat voor humor|welke humor|wat voor humor)/.test(q)&&x.source==='Persoonlijkheid'?200:0)+(norm(x.title||'').replace(/[!?.,]+$/g,'').trim()===q?100:0)+specific.filter(w=>words((x.title||'')+' '+x.text).includes(w)).length*10;
  candidates.sort((a,b)=>score(b)-score(a));
  }
  const unique=candidates.filter((x,i,a)=>a.findIndex(y=>norm(y.text)===norm(x.text))===i);
