@@ -462,14 +462,26 @@ if(afterEvent){
  const direction=/^(voor|voordat)$/.test(afterEvent[1])?-1:1;
  let event=afterEvent[2];
  if(afterEvent[1]==='toen'&&!/\b(klaar|afgelopen|gestopt|afgerond)\b/.test(event)&&!/\buit (?:het water|het zwembad|de zee) (?:kwam|kwamen)\b/.test(event)){if(active)pendingMoment={memory:active,direction:'na'};return 'Welk moment bedoel je precies?';}
- event=event.replace(/\b(?:je|jij|jullie|we|wij) uit (?:het water|het zwembad|de zee) (?:kwam|kwamen)\b/g,'zwemmen').replace(/\b(?:klaar|afgelopen|gestopt|afgerond)\b/g,'').replace(/\b(?:was|waren|bent|zijn|met|ging|gingen)\b/g,'');
- // Gift references require explicit gift or birthday context; do not infer a gift from arbitrary receipt.
+ // V7.3.6: identify explicit topic phrases anywhere in the event clause.
+ const qualifiers=[...event.matchAll(/\b(?:in|op|tijdens|bij)\s+([^ ]+(?:\s+[^ ]+){0,7})/g)];
+ const topicHits=[];
+ for(const match of qualifiers){
+  const parts=match[1].split(' ');
+  for(let n=parts.length;n>=1;n--){
+   const phrase=parts.slice(0,n).join(' '), keys=words(phrase);
+   if(!keys.length)continue;
+   const found=memories.filter(m=>keys.every(w=>words(memoryLines(m)[0]||'').includes(w)));
+   if(found.length===1){topicHits.push({m:found[0],start:match.index,end:match.index+match[0].indexOf(match[1])+phrase.length});break;}
+  }
+ }
+ const topicMatches=[...new Set(topicHits.map(x=>x.m))];
+ if(topicMatches.length>1)return 'Welke herinnering bedoel je precies?';
+ if(topicMatches.length===1){
+  for(const hit of topicHits.sort((a,b)=>b.start-a.start))event=event.slice(0,hit.start)+' '+event.slice(hit.end);
+  if(active!==topicMatches[0]){active=topicMatches[0];position=-1;topicContext=null;remember(active);}
+ }
+ event=event.replace(/\buit (?:het water|het zwembad|de zee) (?:kwam|kwamen|gekomen)\b/g,'zwemmen').replace(/\b(?:klaar|afgelopen|gestopt|afgerond)\b/g,'').replace(/\b(?:was|waren|bent|zijn|met|ging|gingen)\b/g,'');
  const giftReference=/\b(?:cadeau(?:tje)?|geschenk|presentje)\b/.test(event);
- // A trailing place/topic qualifier identifies the memory, not the event sentence.
- const qualifier=event.match(/\s+(?:in|op|tijdens|bij)\s+(.+)$/);
- const topicWords=qualifier?words(qualifier[1]):[];
- const topicMatches=topicWords.length?memories.filter(m=>topicWords.every(w=>words(memoryLines(m)[0]||'').includes(w))):[];
- if(topicMatches.length===1){event=event.slice(0,qualifier.index);if(active!==topicMatches[0]){active=topicMatches[0];position=-1;topicContext=null;remember(active);}}
  const terms=tokens(event);
  const eligible=m=>(topicMatches.length!==1||m===topicMatches[0])&&(!giftReference||/\b(?:verjaardag|cadeau(?:tje)?|geschenk|presentje)\b/i.test(m.text));
  const locate=m=>eligible(m)?memoryLines(m).map((line,i)=>({line,i})).filter(({line})=>terms.length&&terms.every(t=>tokens(line).includes(t))):[];
