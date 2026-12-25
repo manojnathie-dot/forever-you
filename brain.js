@@ -56,9 +56,9 @@ function foodObject(line){const x=line.match(/^(?:(?:Daarna|Vervolgens|Toen|Late
 function foodClause(m){const lines=memoryLines(m).filter(x=>/\b(?:at|aten|eten|gegeten)\b/i.test(x));const label=memoryLabel(m);if(!lines.length||!label)return null;const objects=lines.map(foodObject);if(!objects.every(Boolean))return null;const plural=lines.map(x=>/\b(?:aten we|aten wij|we aten|wij aten|gingen we|we gingen)\b/i.test(x));if(!plural.every(x=>x===plural[0]))return null;const place=label.startsWith('mijn vakantie in ')?'In '+label.slice('mijn vakantie in '.length):label.startsWith('mijn verjaardag in ')?'Op mijn verjaardag':label.startsWith('mijn bezoek aan ')?'Tijdens '+label:null;if(!place)return null;return place+' '+(plural[0]?'aten we ':'at ik ')+joinDutch(objects);}
 function withContext(m,t){
  const label=memoryLabel(m);if(!label)return t;
- const prefix=label.startsWith('mijn vakantie in ')?'In '+label.slice('mijn vakantie in '.length):label.startsWith('mijn verjaardag')?'Op mijn verjaardag':'Tijdens '+label;
+ const prefix=label.startsWith('mijn vakantie in ')?'In '+label.slice('mijn vakantie in '.length):label.startsWith('mijn verjaardag')?'Op mijn verjaardag':label.startsWith('mijn bezoek aan ')?'Bij '+label.slice('mijn bezoek aan '.length):'Tijdens '+label;
  if(t.toLowerCase().includes(label.toLowerCase())||t.startsWith('Bij '+label+':'))return t;
- const patterns=[[/^Ik ging (.+)$/i,'ging ik '],[/^Ik kreeg (.+)$/i,'kreeg ik '],[/^Eerst bekeken we (.+)$/i,'bekeken we eerst '],[/^Vervolgens gingen we (.+)$/i,'gingen we vervolgens '],[/^Aan het einde van de dag kocht ik (.+)$/i,'kocht ik aan het einde van de dag ']];
+ const patterns=[[/^Ik ging (.+)$/i,'ging ik '],[/^Ik kreeg (.+)$/i,'kreeg ik '],[/^Daarna aten we (.+)$/i,'aten we daarna '],[/^Daarna ging ik (.+)$/i,'ging ik daarna '],[/^Eerst bekeken we (.+)$/i,'bekeken we eerst '],[/^Vervolgens gingen we (.+)$/i,'gingen we vervolgens '],[/^Aan het einde van de dag kocht ik (.+)$/i,'kocht ik aan het einde van de dag ']];
  for(const [re,verb] of patterns){const hit=t.match(re);if(hit)return sentence(prefix+' '+verb+hit[1]);}
  return t;
 }
@@ -82,7 +82,7 @@ function compareGroup(group,mode='both'){
   const first=withContext(m,activity);
   const meal=food&&food.match(/\b(at ik|aten we) (.+)$/i);
   return meal?sentence(first.replace(/[.!?]+$/,'')+' en '+(meal[1]==='at ik'?'at ik ':'aten we ')+meal[2]):first;
- }).join(' Daar staat tegenover: ');
+ }).join(' ');
  return (shared.length?shared.join(' ')+' ':'')+difference;
 }
 function compareMemories(a,b,mode='both'){return compareGroup([a,b],mode);}
