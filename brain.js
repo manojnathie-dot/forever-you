@@ -233,7 +233,7 @@ if(!clarified){
   return answerCore(prior[1],chosen);
  }
  const pieces=q.split(/\s*(?:[;?]|,\s*(?:en\s+)?|\s+(?:en ook|en|maar))\s*(?=(?:wat|waar|met wie|hoe oud|wanneer|waarom)\b)/).map(x=>x.trim()).filter(Boolean);
- if(pieces.length>1&&pieces.length<=3&&pieces.every(x=>/^(?:wat|waar|met wie|hoe oud|wanneer|waarom)\b/.test(x))){
+ if(pieces.length>1&&pieces.length<=5&&pieces.every(x=>/^(?:wat|waar|met wie|hoe oud|wanneer|waarom)\b/.test(x))){
   const results=[], contexts=[];
   for(const piece of pieces){
    const result=answerCore(naturalQuestion(piece.replace(/^met wie (ging|gingen) (je|jij|jullie|we|wij) daarheen$/,'met wie $1 $2 daar')));
@@ -242,6 +242,23 @@ if(!clarified){
   }
   return [...new Set(results.map((r,i)=>contexts[i]&&contexts.some(m=>m&&m!==contexts[i])?contextualExcerpt(contexts[i],r):naturalExcerpt(r)))].join(' ');
  }
+}
+// V7.4: explicit detail recaps and evidence-backed optional follow-up offers.
+if(!clarified){
+ const history=firstVisited.filter(m=>data.includes(m));
+ if(/^(?:kun je |kan je |wil je )?(?:alle besproken herinneringen (?:kort )?samenvatten|ons gesprek uitgebreid samenvatten|samenvatting van alle besproken herinneringen geven)$/.test(q)){
+  return history.length?history.map(m=>naturalExcerpt(m.text)).join(' '):'We hebben nog geen levensmomenten besproken.';
+ }
+ if(/^(?:wat kan ik nog vragen|welke vraag kan ik nog stellen|heb je nog iets te vertellen|wat kun je nog vertellen)$/.test(q)){
+  if(!active||!data.includes(active))return 'Over welke herinnering wil je iets weten?';
+  const lines=memoryLines(active), seen=spoken.get(active)||new Set();
+  const next=lines.find((line,i)=>i>0&&!seen.has(line));
+  if(!next)return 'Wil je een andere opgeslagen herinnering bespreken?';
+  pendingOffer={memory:active,lines:[next]};
+  return 'Wil je nog een detail uit deze herinnering horen?';
+ }
+ const priorDetail=q.match(/^(?:en )?(wat|waar|met wie|hoe oud) (.+?) (?:bij|in|over|van|tijdens) (?:de|onze) (vierde|vijfde) (?:herinnering|gebeurtenis)$/);
+ if(priorDetail){const chosen=history[priorDetail[3]==='vierde'?3:4];if(!chosen)return 'Welke eerdere herinnering bedoel je?';reset();active=chosen;remember(chosen);return answerCore(priorDetail[1]+' '+priorDetail[2],chosen);}
 }
 // V5.6: chronological conversation references, restricted to discussed memories.
 const valid=visited.filter(m=>data.includes(m));
@@ -253,7 +270,7 @@ if(/^(?:waar hadden (?:we|wij) het (?:net|zojuist) over|waar hebben (?:we|wij) h
  return recent?'We hadden het net over deze herinnering. '+recent.text.split(/[.!?\n]/)[0].trim()+'.':'We hebben nog geen levensmomenten besproken.';
 }
 if(/^(?:welke herinneringen hebben (?:we|wij) besproken|waar hebben (?:we|wij) het over gehad|over welke herinneringen hebben (?:we|wij) gepraat|wat hebben (?:we|wij) besproken|(?:kun|kan|zou) (?:je|jij) ons gesprek (?:kort )?samenvatten(?: kunnen)?|vat ons gesprek (?:kort )?samen|waar hadden (?:we|wij) het over)$/.test(q)){
- return first.length?'We hebben deze herinneringen besproken: '+first.map(m=>memoryLabel(m)||memoryLines(m)[0]).join('; ')+'.':'We hebben nog geen levensmomenten besproken.';
+ return first.length?'We hebben deze herinneringen besproken: '+joinDutch(first.map(m=>(memoryLabel(m)||memoryLines(m)[0]).replace(/[.!?]+$/,'')))+'.':'We hebben nog geen levensmomenten besproken.';
 }
 // V6.6.2: distinguish explicit favorite-detail questions from story recall.
 const favoriteDetail=q.match(/^(?:en )?(?:wat|welk(?:e)?) (?:was|is|waren|zijn) (?:je|jouw) favoriete (restaurant|hotel|strand|gerecht|drankje|winkel|activiteit|plek|kleur|muziek|liedje|film|boek)(?: (.+))?$/);
