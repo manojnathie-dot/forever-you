@@ -1705,7 +1705,7 @@ footer.textContent=
 })();
 </script>
 
-<script src="brain.js?v=755"></script>
+<script src="brain.js?v=756"></script>
 <script>
 (function(){
 const key='fyTraining27';
@@ -1799,7 +1799,17 @@ refresh();load();document.querySelector('footer').textContent='Forever You · V2
 #fy754MediaStatus{margin:8px 0 0}
 #fy754Current{color:#d9b77d;overflow-wrap:anywhere}
 #fy44LatestCard{border:1px solid #d9b77d55}
-#fy44LatestInfo,#fy44SelectedInfo{overflow-wrap:anywhere}
+#fy44LatestInfo,#fy44SelectedInfo,#fy754Current{overflow-wrap:anywhere;white-space:normal;margin:8px 0;line-height:1.35}
+.fy756ConversationTitle{display:block;color:#f5f1e8;font-size:16px;font-weight:600;line-height:1.4;margin:3px 0}
+#fy754Current .fy756ConversationTitle{color:#d9b77d}
+.fy756ConversationMeta{display:block;color:#b9c5d3;font-size:13px;font-weight:400;line-height:1.45}
+#fy756SearchWrap{position:relative;width:100%;display:flow-root}
+#fy44Search{width:100%;padding-right:60px;min-width:0;appearance:none;-webkit-appearance:none}
+#fy44Search::-webkit-search-cancel-button,#fy44Search::-webkit-search-decoration{-webkit-appearance:none;display:none}
+#fy756SearchClear{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;margin:0;padding:0;border:1px solid #738095;border-radius:50%;background:#344457;color:#d9b77d;font-size:26px;line-height:1;text-align:center}
+#fy756SearchClear[hidden]{display:none!important}
+#fy44Select{max-width:100%;min-width:0;text-overflow:ellipsis;font-size:15px}
+#fy44LatestCard>.note{margin:0 0 4px}
 #fy44TitleEditor[hidden]{display:none!important}.fy755TitleActions{display:flex;gap:8px}.fy755TitleActions button{flex:1;min-width:0;text-align:center;padding:12px 6px;font-size:15px}#fy44TitleInput{width:100%;box-sizing:border-box}
 .fy754PhotoOpen{cursor:zoom-in}
 .fy754PhotoOpen:focus-visible{outline:2px solid #d9b77d;outline-offset:3px}
@@ -2030,7 +2040,7 @@ try{const saved=JSON.parse(localStorage.getItem(key));if(saved&&Array.isArray(sa
 if(!Array.isArray(state.meta))state.meta=[];
 state.sessions.forEach((a,i)=>{if(!state.meta[i]||typeof state.meta[i]!=='object')state.meta[i]={};});
 const panel=document.createElement('div');panel.className='entry';panel.id='fy754History';
-panel.innerHTML='<h3>Mijn gespreksgeschiedenis</h3><p class="note">Gesprekken blijven lokaal op dit apparaat.</p><p id="fy44Status" role="status"></p><div id="fy44LatestCard" class="entry"><p class="note">Laatste gesprek</p><p id="fy44LatestInfo"></p><button id="fy44Latest" type="button">Hervat laatste gesprek</button></div><button class="secondary" id="fy44New" type="button">+ Nieuw gesprek</button><label for="fy44Search">Zoek in gesprekken</label><input id="fy44Search" type="search" placeholder="Zoek op onderwerp, datum of tekst"><label for="fy44Select">Kies gesprek</label><select id="fy44Select"></select><p class="note" id="fy44SelectedInfo"></p><button class="secondary" id="fy44Rename" type="button" aria-label="Gesprekstitel wijzigen">✎ Titel wijzigen</button><div id="fy44TitleEditor" class="entry" hidden><label for="fy44TitleInput">Gesprekstitel</label><input id="fy44TitleInput" type="text" maxlength="100" placeholder="Geef dit gesprek een titel"><div class="fy755TitleActions"><button id="fy44TitleSave" type="button">Opslaan</button><button id="fy44TitleCancel" class="secondary" type="button">Annuleren</button></div><button id="fy44TitleAuto" class="secondary" type="button">Gebruik automatische titel</button><p class="note" id="fy44TitleStatus" role="status"></p></div><button id="fy44Resume" type="button">Hervat gekozen gesprek</button><details><summary>Vragen en antwoorden teruglezen</summary><div id="fy44List"></div></details><button class="secondary" id="fy44Clear" type="button">Wis gespreksgeschiedenis</button>';
+panel.innerHTML='<h3>Mijn gespreksgeschiedenis</h3><p class="note">Gesprekken blijven lokaal op dit apparaat.</p><p id="fy44Status" role="status"></p><div id="fy44LatestCard" class="entry"><p class="note">Laatste gesprek</p><p id="fy44LatestInfo"></p><button id="fy44Latest" type="button">Hervat laatste gesprek</button></div><button class="secondary" id="fy44New" type="button">+ Nieuw gesprek</button><label for="fy44Search">Zoek in gesprekken</label><div id="fy756SearchWrap"><input id="fy44Search" type="search" placeholder="Zoek een gesprek…" autocomplete="off"><button id="fy756SearchClear" type="button" aria-label="Wis zoekopdracht" hidden>×</button></div><label for="fy44Select">Kies gesprek</label><select id="fy44Select"></select><p class="note" id="fy44SelectedInfo"></p><button class="secondary" id="fy44Rename" type="button" aria-label="Gesprekstitel wijzigen">✎ Titel wijzigen</button><div id="fy44TitleEditor" class="entry" hidden><label for="fy44TitleInput">Gesprekstitel</label><input id="fy44TitleInput" type="text" maxlength="100" placeholder="Geef dit gesprek een titel"><div class="fy755TitleActions"><button id="fy44TitleSave" type="button">Opslaan</button><button id="fy44TitleCancel" class="secondary" type="button">Annuleren</button></div><button id="fy44TitleAuto" class="secondary" type="button">Gebruik automatische titel</button><p class="note" id="fy44TitleStatus" role="status"></p></div><button id="fy44Resume" type="button">Hervat gekozen gesprek</button><details><summary>Vragen en antwoorden teruglezen</summary><div id="fy44List"></div></details><button class="secondary" id="fy44Clear" type="button">Wis gespreksgeschiedenis</button>';
 screen.append(panel);
 const currentLabel=document.createElement('p');currentLabel.id='fy754Current';currentLabel.className='note';currentLabel.setAttribute('role','status');question.before(currentLabel);
 const g=x=>document.getElementById('fy44'+x);
@@ -2122,14 +2132,23 @@ function active(){return state.sessions[state.current];}
 function save(){try{localStorage.setItem(key,JSON.stringify(state));return true;}catch(e){return false;}}
 function status(t){g('Status').textContent=save()?t:'Opslaan mislukt. Geschiedenis is alleen tijdelijk beschikbaar.';}
 function touch(i,create=false){const m=state.meta[i]||(state.meta[i]={});const now=Date.now();if(create&&!m.created)m.created=now;m.updated=now;}
+function presentConversation(el,i,{isActive=false,withDate=false}={}){
+ el.replaceChildren();
+ const label=document.createElement('span');label.className='fy756ConversationMeta';label.textContent=(isActive?'Actief · ':'')+'Gesprek '+(i+1);
+ const name=document.createElement('strong');name.className='fy756ConversationTitle';name.textContent=title(i);
+ const meta=document.createElement('span');meta.className='fy756ConversationMeta';meta.textContent=count(i)+(withDate?' · '+date(i):'');
+ el.append(label,name,meta);
+}
+const searchClear=document.getElementById('fy756SearchClear');
 function render(preferred=state.current){
+ searchClear.hidden=!g('Search').value.length;
  const sel=g('Select'), q=g('Search').value.trim().toLocaleLowerCase('nl');
  sel.replaceChildren();
  const indices=ordered().filter(i=>(state.sessions[i].length||i===state.current)&&(!q||[desc(i),date(i),...state.sessions[i].flatMap(x=>[x.q,x.a])].join(' ').toLocaleLowerCase('nl').includes(q)));
- for(const i of indices)sel.add(new Option((i===latest()?'Laatste · ':'')+desc(i)+' · '+date(i),String(i)));
+ for(const i of indices)sel.add(new Option('Gesprek '+(i+1)+' · '+title(i),String(i)));
  if(indices.includes(preferred))sel.value=String(preferred);
- const l=latest();g('Latest').disabled=l===undefined;g('LatestInfo').textContent=l===undefined?'Nog geen opgeslagen gesprekken.':desc(l)+' · '+date(l);
- currentLabel.textContent='Actief: '+desc(state.current);
+ const l=latest();g('Latest').disabled=l===undefined;if(l===undefined)g('LatestInfo').textContent='Nog geen opgeslagen gesprekken.';else presentConversation(g('LatestInfo'),l,{withDate:true});
+ presentConversation(currentLabel,state.current,{isActive:true});
  show();
 }
 function selected(){const value=g('Select').value;return value!==''&&state.sessions[Number(value)]?Number(value):null;}
@@ -2137,7 +2156,7 @@ function show(){
  const idx=selected(),list=g('List');list.replaceChildren();g('Resume').disabled=idx===null;
  g('Rename').disabled=idx===null||!state.sessions[idx].length;
  if(editingIndex!==null&&editingIndex!==idx)closeTitleEditor();
- g('SelectedInfo').textContent=idx===null?'Geen passende gesprekken.':desc(idx)+' · '+date(idx);
+ if(idx===null)g('SelectedInfo').textContent='Geen passende gesprekken.';else presentConversation(g('SelectedInfo'),idx,{withDate:true});
  if(idx===null)return;
  const a=state.sessions[idx];if(!a.length)list.textContent='Nog geen vragen in dit gesprek.';
  for(const item of a){const box=document.createElement('div');box.className='entry';for(const t of ['Vraag: '+item.q,'Antwoord: '+item.a]){const p=document.createElement('p');p.textContent=t;box.append(p);}list.append(box);}
@@ -2158,6 +2177,9 @@ function startNew(){
  closeTitleEditor();
  if(active().length){state.sessions.push([]);state.meta.push({});state.current=state.sessions.length-1;}
  touch(state.current,true);g('Search').value='';loadedIndex=-1;restore(true);render();status('Nieuw gesprek gestart. Het geheugen van dit gesprek is leeg.');
+ // Keep focus on the new active conversation, without opening the previous one.
+ question.focus({preventScroll:true});
+ question.scrollIntoView({block:'center',behavior:'instant'});
 }
 function resume(i){if(i===null||i===undefined||!state.sessions[i])return;closeTitleEditor();state.current=i;touch(i);g('Search').value='';loadedIndex=-1;restore();render();status('Gesprek '+(i+1)+' hervat.');}
 window.fy754EnsureContext=()=>{if(loadedIndex!==state.current)restore();};
@@ -2169,6 +2191,7 @@ window.fy44Record=(q,a)=>{
  render();status('Gesprek lokaal opgeslagen.');
 };
 g('Search').oninput=()=>render(selected());
+searchClear.onclick=()=>{const preferred=selected()??state.current;g('Search').value='';render(preferred);g('Search').focus({preventScroll:true});};
 g('Select').onchange=()=>{closeTitleEditor();show();};
 g('Rename').onclick=()=>{
  const i=selected();if(i===null||!state.sessions[i].length)return;
@@ -2196,7 +2219,7 @@ g('Clear').onclick=()=>{if(confirm('Alle opgeslagen gesprekken wissen?'))clear()
 document.querySelector('#settings button')?.addEventListener('click',clear);
 let wasActive=screen.classList.contains('active');
 new MutationObserver(()=>{const isActive=screen.classList.contains('active');if(isActive&&!wasActive){window.fy461Resume=false;restore();render();status(active().length?'Gesprek '+(state.current+1)+' hervat.':'Nieuw gesprek klaar.');}if(!isActive&&wasActive)loadedIndex=-1;wasActive=isActive;}).observe(screen,{attributes:true,attributeFilter:['class']});
-render();document.querySelector('footer').textContent='Forever You · V7.5.5 · Smart Conversation Titles';
+render();document.querySelector('footer').textContent='Forever You · V7.5.6 · Conversation Interface Polish';
 })();
 </script>
 <style>
@@ -2266,7 +2289,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V7.5.5 · Smart Conversation Titles';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V7.5.6 · Conversation Interface Polish';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
