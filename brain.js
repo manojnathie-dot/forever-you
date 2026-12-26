@@ -7,6 +7,15 @@ let active=null, position=-1, topicContext=null;
 let visited=[], firstVisited=[], lastComparison=[], discussed=[];
 function noteTopic(key,label,m=null){if(!discussed.some(x=>x.key===key))discussed.push({key,label,m});}
 function overview(){return discussed.filter(x=>!x.m||data.includes(x.m)).map(x=>x.label);}
+function snapshotTopics(){return discussed.filter(x=>!x.m||data.includes(x.m)).map(x=>({label:x.label,memoryText:x.m?.text||null,key:x.m?null:x.key}));}
+function loadTopics(rows){
+ if(!Array.isArray(rows))return;
+ discussed=[];
+ for(const x of rows){if(!x||typeof x.label!=='string')continue;
+  if(x.memoryText){const m=data.find(m=>m.type==='moments'&&m.text===x.memoryText);if(m)noteTopic(m,x.label,m);}
+  else if(typeof x.key==='string')noteTopic(x.key,x.label);
+ }
+}
 // V7.5.3: recognize recap requests before keyword searches, including "vandaag".
 function overviewIntent(q){
  q=norm(q).replace(/[!?.,]+$/g,'').trim();
@@ -16,6 +25,9 @@ function overviewIntent(q){
  || /^(?:kun|kan|wil|zou) (?:je|jij) (?:me |mij )?(?:alles |kort |even )?samenvatten waar (?:we|wij) het (?:\w+ )*over hebben gehad$/.test(q);
 }
 function recap(){
+ // The active saved conversation is authoritative, never a previously selected conversation.
+ const recorded=window.fy754CurrentTopics?.();
+ if(Array.isArray(recorded))loadTopics(recorded);
  const labels=overview();
  if(!labels.length)return 'We hebben nog geen herinneringen of andere onderwerpen besproken.';
  const memories=discussed.filter(x=>x.m&&data.includes(x.m)).map(x=>x.label);
@@ -35,7 +47,7 @@ function noteSource(x,result){
 function videoWording(result,x){
  const n=window.fy461Videos?.(x)?.length||0;
  if(n<2)return result;
- return result.replace(/\b(ik heb (?:daar |er |hier )?(?:ook )?|er is (?:ook )?)(?:een|één) (filmpje|video)(?: van)?\b/gi,(all,lead,kind)=>lead.replace(/^er is/i,'Er zijn').replace(/^ik heb/i,'Ik heb')+n+' '+(kind.toLowerCase()==='video'?'video’s':'filmpjes')+(/ van$/i.test(all)?' van':''));
+ return result.replace(/\b(ik heb (?:daar |er |hier )?(?:ook )?|(?:daar|hier) heb ik (?:ook )?|er is (?:ook )?)(?:een|één) (filmpje|video)(?: van)?\b(?! die je niet hebt geopend)/gi,(all,lead,kind)=>lead.replace(/^er is/i,'Er zijn').replace(/^ik heb/i,'Ik heb')+n+' '+(kind.toLowerCase()==='video'?'video’s':'filmpjes')+(/ van$/i.test(all)?' van':''));
 }
 function memoryEvidence(m,result){
  if(!m)return false;
@@ -162,7 +174,7 @@ function clarificationOptions(){
  const labels=[...new Set(data.filter(m=>m.type==='moments'&&typeof m.text==='string').map(m=>m.text.split(/[.!?\n]/)[0].trim()).filter(Boolean))].slice(0,4);
  return labels.length?' Bijvoorbeeld: '+labels.map(x=>x.replace(/\s*\/\s*/g,', ').trim()).join('. ')+'.':'';
 }
-function resetSession(){pendingOffer=null;spoken.clear();offered.clear();lastDialogueAnswer="";Object.keys(counts).forEach(k=>delete counts[k]);pendingClarification=null;reset();visited=[];firstVisited=[];lastComparison=[];discussed=[];window.fy461Last=null;window.fy50Opened?.clear();}
+function resetSession(){pendingOffer=null;spoken.clear();offered.clear();lastDialogueAnswer="";Object.keys(counts).forEach(k=>delete counts[k]);pendingClarification=null;reset();visited=[];firstVisited=[];lastComparison=[];discussed=[];window.fy461Last=null;window.fy46Selected=null;window.fy50OnlyNew=false;window.fy50Opened?.clear();}
 // V5.5: conservative whole-question paraphrases; retain explicit topic words.
 function naturalQuestion(raw){
  const corrected=raw.replace(/\b(?:waneer|waner|wanneer)\b/gi,'wanneer');
@@ -726,12 +738,31 @@ if(rule&&/^(?:wat (?:deed|deden) (?:je|jij|jullie|we|wij)|wat heb (?:je|jij) .* 
 if(rule){const i=lines.findIndex(s=>rule[1].test(s));if(i<0)return 'Dat weet ik eerlijk gezegd niet meer.';position=i;return lines[i];}
 position=-1;return active.text;
 }
-ask.onclick=()=>{const q=question.value.trim();reply.textContent=answer(question.value);if(q)lastDialogueAnswer=reply.textContent;window.fy45Source?.(q,reply.textContent);if(q)window.fy44Record?.(q,reply.textContent);};
+ask.onclick=()=>{const raw=question.value,q=raw.trim();window.fy754EnsureContext?.();question.value=raw;reply.textContent=answer(raw);if(q)lastDialogueAnswer=reply.textContent;window.fy45Source?.(q,reply.textContent);if(q)window.fy44Record?.(q,reply.textContent);};
 window.fy44ResetContext=resetSession;
-window.fy44RestoreContext=items=>{resetSession();for(const item of items){const q=typeof item==='string'?item:item.q;if(!q)continue;if(overviewIntent(q)){lastDialogueAnswer=typeof item==='string'?recap():item.a;continue;}const before=discussed.slice();lastDialogueAnswer=answer(q);window.fy461Last=window.fy46Selected||null;if(typeof item!=='string'){const actual=String(item.a||'');if(actual!==lastDialogueAnswer){discussed=discussed.filter(x=>before.some(y=>y.key===x.key)|| (x.m?memoryEvidence(x.m,actual):norm(actual).includes(norm(x.label))));}lastDialogueAnswer=actual;for(const id of item.openedVideos||[])window.fy50Opened?.add(id);}}};
+window.fy754Snapshot=snapshotTopics;
+window.fy44RestoreContext=items=>{
+ resetSession();
+ for(const item of items||[]){
+  const q=typeof item==='string'?item:item.q;if(!q)continue;
+  const actual=typeof item==='string'?null:String(item.a||'');
+  if(overviewIntent(q)){lastDialogueAnswer=actual||'';}
+  else {
+   const before=discussed.slice();
+   try{lastDialogueAnswer=answer(q);window.fy461Last=window.fy46Selected||null;}
+   catch(e){lastDialogueAnswer='';window.fy461Last=null;}
+   if(actual!==null&&actual!==lastDialogueAnswer){
+    discussed=discussed.filter(x=>before.some(y=>y.key===x.key)||(x.m?memoryEvidence(x.m,actual):norm(actual).includes(norm(x.label))));
+   }
+   if(actual!==null)lastDialogueAnswer=actual;
+  }
+  if(typeof item!=='string'){
+   if(Array.isArray(item.topics))loadTopics(item.topics);
+   for(const id of item.openedVideos||[])window.fy50Opened?.add(id);
+  }
+ }
+};
 question.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ask.click();}});
-const oldGo=window.go;
-window.go=function(){resetSession();return oldGo.apply(this,arguments);};
 ['fyLiveStart','fyLiveStop'].forEach(id=>document.getElementById(id)?.addEventListener('click',()=>{pendingClarification=null;reset();}));
 document.querySelector('footer').textContent='Forever You · V2.6.1 · Personality Improvement';
 })();
