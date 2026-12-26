@@ -1705,7 +1705,7 @@ footer.textContent=
 })();
 </script>
 
-<script src="brain.js?v=754"></script>
+<script src="brain.js?v=755"></script>
 <script>
 (function(){
 const key='fyTraining27';
@@ -1800,6 +1800,7 @@ refresh();load();document.querySelector('footer').textContent='Forever You · V2
 #fy754Current{color:#d9b77d;overflow-wrap:anywhere}
 #fy44LatestCard{border:1px solid #d9b77d55}
 #fy44LatestInfo,#fy44SelectedInfo{overflow-wrap:anywhere}
+#fy44TitleEditor[hidden]{display:none!important}.fy755TitleActions{display:flex;gap:8px}.fy755TitleActions button{flex:1;min-width:0;text-align:center;padding:12px 6px;font-size:15px}#fy44TitleInput{width:100%;box-sizing:border-box}
 .fy754PhotoOpen{cursor:zoom-in}
 .fy754PhotoOpen:focus-visible{outline:2px solid #d9b77d;outline-offset:3px}
 </style>
@@ -2029,12 +2030,89 @@ try{const saved=JSON.parse(localStorage.getItem(key));if(saved&&Array.isArray(sa
 if(!Array.isArray(state.meta))state.meta=[];
 state.sessions.forEach((a,i)=>{if(!state.meta[i]||typeof state.meta[i]!=='object')state.meta[i]={};});
 const panel=document.createElement('div');panel.className='entry';panel.id='fy754History';
-panel.innerHTML='<h3>Mijn gespreksgeschiedenis</h3><p class="note">Gesprekken blijven lokaal op dit apparaat.</p><p id="fy44Status" role="status"></p><div id="fy44LatestCard" class="entry"><p class="note">Laatste gesprek</p><p id="fy44LatestInfo"></p><button id="fy44Latest" type="button">Hervat laatste gesprek</button></div><button class="secondary" id="fy44New" type="button">+ Nieuw gesprek</button><label for="fy44Search">Zoek in gesprekken</label><input id="fy44Search" type="search" placeholder="Zoek op onderwerp, datum of tekst"><label for="fy44Select">Kies gesprek</label><select id="fy44Select"></select><p class="note" id="fy44SelectedInfo"></p><button id="fy44Resume" type="button">Hervat gekozen gesprek</button><details><summary>Vragen en antwoorden teruglezen</summary><div id="fy44List"></div></details><button class="secondary" id="fy44Clear" type="button">Wis gespreksgeschiedenis</button>';
+panel.innerHTML='<h3>Mijn gespreksgeschiedenis</h3><p class="note">Gesprekken blijven lokaal op dit apparaat.</p><p id="fy44Status" role="status"></p><div id="fy44LatestCard" class="entry"><p class="note">Laatste gesprek</p><p id="fy44LatestInfo"></p><button id="fy44Latest" type="button">Hervat laatste gesprek</button></div><button class="secondary" id="fy44New" type="button">+ Nieuw gesprek</button><label for="fy44Search">Zoek in gesprekken</label><input id="fy44Search" type="search" placeholder="Zoek op onderwerp, datum of tekst"><label for="fy44Select">Kies gesprek</label><select id="fy44Select"></select><p class="note" id="fy44SelectedInfo"></p><button class="secondary" id="fy44Rename" type="button" aria-label="Gesprekstitel wijzigen">✎ Titel wijzigen</button><div id="fy44TitleEditor" class="entry" hidden><label for="fy44TitleInput">Gesprekstitel</label><input id="fy44TitleInput" type="text" maxlength="100" placeholder="Geef dit gesprek een titel"><div class="fy755TitleActions"><button id="fy44TitleSave" type="button">Opslaan</button><button id="fy44TitleCancel" class="secondary" type="button">Annuleren</button></div><button id="fy44TitleAuto" class="secondary" type="button">Gebruik automatische titel</button><p class="note" id="fy44TitleStatus" role="status"></p></div><button id="fy44Resume" type="button">Hervat gekozen gesprek</button><details><summary>Vragen en antwoorden teruglezen</summary><div id="fy44List"></div></details><button class="secondary" id="fy44Clear" type="button">Wis gespreksgeschiedenis</button>';
 screen.append(panel);
 const currentLabel=document.createElement('p');currentLabel.id='fy754Current';currentLabel.className='note';currentLabel.setAttribute('role','status');question.before(currentLabel);
 const g=x=>document.getElementById('fy44'+x);
+let editingIndex=null;
+function closeTitleEditor(){editingIndex=null;g('TitleEditor').hidden=true;g('TitleStatus').textContent='';}
 const stamp=n=>Number.isFinite(n)&&n>0?new Date(n).toLocaleString('nl-NL',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'Datum onbekend';
-function title(i){const a=state.sessions[i]||[],q=String(a.find(x=>x?.q)?.q||'').trim().replace(/\s+/g,' ');return q?(q.length>58?q.slice(0,55)+'…':q):'Nieuw gesprek';}
+// V7.5.5: compact local conversation titles, based on the saved dialogue only.
+function cleanTitle(text){return String(text||'').replace(/\s+/g,' ').replace(/^[\s.,;:!?–-]+|[\s.,;:!?–-]+$/g,'').trim();}
+function capTitle(text){return text.charAt(0).toLocaleUpperCase('nl')+text.slice(1);}
+function shortTitle(text,n=60){return text.length>n?text.slice(0,n-1).replace(/\s+\S*$/,'')+'…':text;}
+function isRecap(q){
+ return /\b(?:samenvatt(?:en|ing)|vat .* samen|waar (?:hebben|hadden) (?:we|wij).*over|wat (?:hebben|hadden) (?:we|wij).*besproken|wat hebben (?:we|wij) gezegd|welke onderwerpen.*besproken)\b/i.test(q);
+}
+function labelTopic(text){
+ const t=cleanTitle(text);
+ if(!t)return '';
+ let m;
+ if((m=t.match(/^(?:mijn |de )?vakantie(?: (?:in|naar|op) (.+))?$/i)))return 'vakantie'+(m[1]?' in '+m[1]:'');
+ if((m=t.match(/^(?:mijn |de )?verjaardag(?: in (.+))?$/i)))return 'verjaardag'+(m[1]?' in '+m[1]:'');
+ if((m=t.match(/^(?:mijn )?bezoek aan (.+)$/i)))return m[1].replace(/^(?:de |het |een )/i,'');
+ if(/\b(?:speelgoedbeer|speelgoedberen|dansende beer)\b/i.test(t))return /\bdansend/i.test(t)?'dansende speelgoedbeer':'speelgoedbeer';
+ if(/\b(?:pinguïn\w*|pinguin\w*)\b/i.test(t))return /\bdansend/i.test(t)?'dansende pinguïns':'pinguïns';
+ if(/\b(?:humor|woordspelingen)\b/i.test(t))return 'humor';
+ if(/\b(?:dierentuin|dierenpark)\b/i.test(t))return 'dierentuin';
+ if((m=t.match(/^(?:ik |wij |we )?(?:was|waren) (?:op vakantie|op reis) (?:in|naar|op) (.+)$/i)))return 'vakantie in '+m[1];
+ if((m=t.match(/^(?:mijn verjaardag vierde ik|ik vierde mijn verjaardag) in (.+)$/i)))return 'verjaardag in '+m[1];
+ if((m=t.match(/^(?:ik hou van|ik houd van|ik ben dol op|ik word blij van|ik geniet van|ik vind het leuk om) (.+)$/i)))return shortTitle(m[1],36);
+ if((m=t.match(/^(?:ik ging|we gingen|wij gingen) (?:naar )?(.+)$/i)))return shortTitle(m[1],36);
+ if(/^(?:mijn|onze|een|de|het) /i.test(t))return shortTitle(t.replace(/^(?:mijn|onze|een|de|het) /i,''),38);
+ return shortTitle(t,42);
+}
+function automaticTitle(i){
+ const session=state.sessions[i]||[],topics=[];
+ const add=raw=>{
+  const label=cleanTitle(raw);if(!label)return;
+  const base=label.toLocaleLowerCase('nl').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const same=topics.findIndex(x=>x.key===base||(
+   (/^(?:vakantie|verjaardag|dierentuin)\b/.test(base)&&x.key.split(' ')[0]===base.split(' ')[0])&&
+   (x.key===base.split(' ')[0]||base===base.split(' ')[0])
+  ));
+  if(same>=0){if(label.length>topics[same].label.length)topics[same]={label,key:base};return;}
+  topics.push({label,key:base});
+ };
+ for(const item of session){
+  if(!item||isRecap(String(item.q||'')))continue;
+  if(Array.isArray(item.topics)&&item.topics.length){
+   // Snapshots contain evidence-backed labels; not the output of a recap.
+   for(const topic of item.topics){if(topic&&topic.label)add(labelTopic(topic.label));}
+   // A saved snapshot is preferable to keyword guesses for this turn.
+   continue;
+  }
+  // Old sessions did not yet store topic snapshots. Use their actual dialogue,
+  // not current memories or other sessions.
+  const q=String(item.q||''),a=String(item.a||'');
+  if(!a.trim()||/^(?:dat (?:zou|weet|kan)|ik (?:weet|kan) (?:het |dat )?niet|welke herinnering|welk moment|kun je|typ eerst|we hebben nog geen|hallo)\b/i.test(a.trim()))continue;
+  const legacy=a.split(/[.!?\n]/).map(cleanTitle).filter(Boolean);
+  for(const sentence of legacy){
+   if(/\b(?:speelgoedbe(?:er|ren)|pingu[iï]n\w*|humor|woordspelingen|dierentuin|dierenpark|op vakantie|verjaardag vierde ik|vierde mijn verjaardag)\b/i.test(sentence))add(labelTopic(sentence));
+  }
+  // Concise place/subject labels for old, successful short answers.
+  if(/\bverjaardag\b/i.test(q)&&/\b(?:verjaardag|cadeau\w*|vierde|kreeg|kregen|aten|ging|waren|was)\b/i.test(a)){
+   const place=a.match(/\b(?:vierde ik|vierde mijn verjaardag) in ([^.!?]+)/i);
+   add(place?'verjaardag in '+place[1]:'verjaardag');
+  }
+  if(/\b(?:dierentuin|dierenpark)\b/i.test(q)&&/\b(?:dieren\w*|bezochten|bekeken|zag|zagen|aten|kocht|ging|gingen|was|waren)\b/i.test(a))add('dierentuin');
+  if((/\b(?:vakantie|reis)\b/i.test(q)||/\b(?:deed|deden|was|waren|at|aten|ging|gingen)\b.*\b(?:in|naar|op) [\p{Lu}]/u.test(q))&&/\b(?:zwemm\w*|ijsje|vakantie|strand|reis|gezwommen)\b/i.test(a)){
+   const place=q.match(/\b(?:in|naar|op) ([\p{Lu}][\p{L}\s-]*?)(?=[?.,;!]|$|\s+en\s+)/u);
+   add(place?'vakantie in '+cleanTitle(place[1]):'vakantie');
+  }
+ }
+ if(!topics.length){
+  const first=session.find(x=>cleanTitle(x?.q)&&!isRecap(String(x.q)));
+  return first?capTitle(shortTitle(cleanTitle(first.q),58)):(session.length?'Gesprek zonder onderwerp':'Nieuw gesprek');
+ }
+ const labels=topics.map(x=>x.label);
+ // The first three distinct subjects make a useful title without overflowing mobile screens.
+ const used=labels.slice(0,3).map((x,i)=>i===0?capTitle(x):x);
+ let result=used.length===1?used[0]:used.slice(0,-1).join(', ')+' en '+used.at(-1);
+ if(labels.length>3)result+=' +'+(labels.length-3);
+ return shortTitle(result,92);
+}
+function title(i){const custom=cleanTitle(state.meta[i]?.customTitle);return custom||automaticTitle(i);}
 function count(i){const n=state.sessions[i].length;return n+(n===1?' vraag':' vragen');}
 function desc(i){return 'Gesprek '+(i+1)+' · '+title(i)+' · '+count(i);}
 function date(i){const m=state.meta[i];return m?.updated?'Laatst gebruikt: '+stamp(m.updated):m?.created?stamp(m.created):'Datum onbekend';}
@@ -2057,6 +2135,8 @@ function render(preferred=state.current){
 function selected(){const value=g('Select').value;return value!==''&&state.sessions[Number(value)]?Number(value):null;}
 function show(){
  const idx=selected(),list=g('List');list.replaceChildren();g('Resume').disabled=idx===null;
+ g('Rename').disabled=idx===null||!state.sessions[idx].length;
+ if(editingIndex!==null&&editingIndex!==idx)closeTitleEditor();
  g('SelectedInfo').textContent=idx===null?'Geen passende gesprekken.':desc(idx)+' · '+date(idx);
  if(idx===null)return;
  const a=state.sessions[idx];if(!a.length)list.textContent='Nog geen vragen in dit gesprek.';
@@ -2075,10 +2155,11 @@ function restore(greet=false){
  window.fy461RestoreSource?.(a.at(-1));queueMicrotask(()=>{window.fy452Silent=false;});
 }
 function startNew(){
+ closeTitleEditor();
  if(active().length){state.sessions.push([]);state.meta.push({});state.current=state.sessions.length-1;}
  touch(state.current,true);g('Search').value='';loadedIndex=-1;restore(true);render();status('Nieuw gesprek gestart. Het geheugen van dit gesprek is leeg.');
 }
-function resume(i){if(i===null||i===undefined||!state.sessions[i])return;state.current=i;touch(i);g('Search').value='';loadedIndex=-1;restore();render();status('Gesprek '+(i+1)+' hervat.');}
+function resume(i){if(i===null||i===undefined||!state.sessions[i])return;closeTitleEditor();state.current=i;touch(i);g('Search').value='';loadedIndex=-1;restore();render();status('Gesprek '+(i+1)+' hervat.');}
 window.fy754EnsureContext=()=>{if(loadedIndex!==state.current)restore();};
 window.fy754CurrentTopics=()=>{const a=active();return a.length?(Array.isArray(a.at(-1)?.topics)?a.at(-1).topics:null):[];};
 window.fy44RecordVideo=id=>{const item=active().at(-1);if(item){item.openedVideos=[...new Set([...(item.openedVideos||[]),id])];touch(state.current);save();}};
@@ -2088,16 +2169,34 @@ window.fy44Record=(q,a)=>{
  render();status('Gesprek lokaal opgeslagen.');
 };
 g('Search').oninput=()=>render(selected());
-g('Select').onchange=show;
+g('Select').onchange=()=>{closeTitleEditor();show();};
+g('Rename').onclick=()=>{
+ const i=selected();if(i===null||!state.sessions[i].length)return;
+ editingIndex=i;g('TitleInput').value=title(i);g('TitleStatus').textContent='';g('TitleEditor').hidden=false;g('TitleInput').focus();
+};
+g('TitleSave').onclick=()=>{
+ if(editingIndex===null||!state.sessions[editingIndex])return;
+ const value=cleanTitle(g('TitleInput').value).slice(0,100);
+ if(!value){g('TitleStatus').textContent='Vul een titel in of kies de automatische titel.';return;}
+ const i=editingIndex;state.meta[i].customTitle=value;
+ closeTitleEditor();g('Search').value='';render(i);status('Gesprekstitel opgeslagen.');
+};
+g('TitleAuto').onclick=()=>{
+ if(editingIndex===null||!state.sessions[editingIndex])return;
+ const i=editingIndex;delete state.meta[i].customTitle;
+ closeTitleEditor();g('Search').value='';render(i);status('Automatische titel hersteld.');
+};
+g('TitleCancel').onclick=closeTitleEditor;
+g('TitleInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();g('TitleSave').click();}else if(e.key==='Escape'){e.preventDefault();closeTitleEditor();}});
 g('Resume').onclick=()=>resume(selected());
 g('Latest').onclick=()=>resume(latest());
 g('New').onclick=startNew;
-function clear(){state={current:0,sessions:[[]],meta:[{}]};loadedIndex=-1;g('Search').value='';restore(true);render();status('Gespreksgeschiedenis gewist.');}
+function clear(){closeTitleEditor();state={current:0,sessions:[[]],meta:[{}]};loadedIndex=-1;g('Search').value='';restore(true);render();status('Gespreksgeschiedenis gewist.');}
 g('Clear').onclick=()=>{if(confirm('Alle opgeslagen gesprekken wissen?'))clear();};
 document.querySelector('#settings button')?.addEventListener('click',clear);
 let wasActive=screen.classList.contains('active');
 new MutationObserver(()=>{const isActive=screen.classList.contains('active');if(isActive&&!wasActive){window.fy461Resume=false;restore();render();status(active().length?'Gesprek '+(state.current+1)+' hervat.':'Nieuw gesprek klaar.');}if(!isActive&&wasActive)loadedIndex=-1;wasActive=isActive;}).observe(screen,{attributes:true,attributeFilter:['class']});
-render();document.querySelector('footer').textContent='Forever You · V7.5.4 · Smart Conversation History';
+render();document.querySelector('footer').textContent='Forever You · V7.5.5 · Smart Conversation Titles';
 })();
 </script>
 <style>
@@ -2167,7 +2266,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V7.5.4 · Smart Conversation & Media Experience';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V7.5.5 · Smart Conversation Titles';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
