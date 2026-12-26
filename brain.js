@@ -7,7 +7,43 @@ let active=null, position=-1, topicContext=null;
 let visited=[], firstVisited=[], lastComparison=[], discussed=[];
 function noteTopic(key,label,m=null){if(!discussed.some(x=>x.key===key))discussed.push({key,label,m});}
 function overview(){return discussed.filter(x=>!x.m||data.includes(x.m)).map(x=>x.label);}
-function remember(m){if(m){noteTopic(m,(memoryLabel(m)||memoryLines(m)[0]).replace(/[.!?]+$/,''),m);if(!firstVisited.includes(m))firstVisited.push(m);if(visited.at(-1)!==m){visited.push(m);if(visited.length>100)visited.shift();}}}
+// V7.5.3: recognize recap requests before keyword searches, including "vandaag".
+function overviewIntent(q){
+ q=norm(q).replace(/[!?.,]+$/g,'').trim();
+ if(/\b(?:eerste|laatste|vorige|net|zojuist|verschil|gemeen)\b/.test(q))return false;
+ return /^(?:waar (?:hebben|hadden) (?:we|wij) het (?:\w+ )*over (?:gehad)?|wat hebben (?:we|wij) (?:\w+ )*besproken)$/.test(q)
+ || (/\b(?:samenvatten|samenvatting|vat .+ samen)\b/.test(q)&&/\b(?:gesprek|gesprekken|besproken|herinneringen|onderwerpen|waar (?:we|wij)|waar (?:we|wij) het|waar (?:we|wij) over)\b/.test(q))
+ || /^(?:kun|kan|wil|zou) (?:je|jij) (?:me |mij )?(?:alles |kort |even )?samenvatten waar (?:we|wij) het (?:\w+ )*over hebben gehad$/.test(q);
+}
+function recap(){
+ const labels=overview();
+ if(!labels.length)return 'We hebben nog geen herinneringen of andere onderwerpen besproken.';
+ const memories=discussed.filter(x=>x.m&&data.includes(x.m)).map(x=>x.label);
+ const other=discussed.filter(x=>!x.m).map(x=>x.label);
+ const parts=[];
+ if(memories.length)parts.push('We hebben het gehad over '+joinDutch(memories)+'.');
+ if(other.length)parts.push('Ook kwamen deze antwoorden aan bod: '+other.map(sentence).join(' '));
+ const n=window.fy50Opened?.size||0;
+ if(n)parts.push(n===1?'Je hebt ook één bijbehorende video geopend.':'Je hebt ook '+n+' bijbehorende video’s geopend.');
+ return parts.join(' ');
+}
+function noteSource(x,result){
+ if(!x||!x.text||!norm(result).includes(norm(x.text.trim())))return;
+ const label=x.text.trim().split(/[.!?\n]/)[0].trim();
+ noteTopic('source:'+norm(x.text),label);
+}
+function videoWording(result,x){
+ const n=window.fy461Videos?.(x)?.length||0;
+ if(n<2)return result;
+ return result.replace(/\b(ik heb (?:daar |er |hier )?(?:ook )?|er is (?:ook )?)(?:een|één) (filmpje|video)(?: van)?\b/gi,(all,lead,kind)=>lead.replace(/^er is/i,'Er zijn').replace(/^ik heb/i,'Ik heb')+n+' '+(kind.toLowerCase()==='video'?'video’s':'filmpjes')+(/ van$/i.test(all)?' van':''));
+}
+function memoryEvidence(m,result){
+ if(!m)return false;
+ const a=norm(result);
+ return memoryLines(m).some(line=>line.length>8&&a.includes(norm(line.replace(/[.!?]+$/,''))));
+}
+function noteMemory(m){if(m)noteTopic(m,(memoryLabel(m)||memoryLines(m)[0]).replace(/[.!?]+$/,''),m);}
+function remember(m){if(m){if(!firstVisited.includes(m))firstVisited.push(m);if(visited.at(-1)!==m){visited.push(m);if(visited.length>100)visited.shift();}}}
 const personalityKey='fyPersonality26';
 const styleField=document.createElement('select');
 styleField.id='fyPersonality';
@@ -160,11 +196,11 @@ function answer(raw){
  else {if(!repeat)pendingOffer=null;result=answerOriginal(raw);}
  if(active&&data.includes(active)){const seen=spoken.get(active)||new Set();for(const line of memoryLines(active))if(result.includes(line))seen.add(line);spoken.set(active,seen);}
  const source=window.fy46Selected;
- if(source&&typeof source.text==='string'&&source.text.trim()&&result.includes(source.text.trim())){
-  const label=source.text.trim().split(/[.!?\n]/)[0].trim();
-  noteTopic('source:'+norm(source.text),label);
+ if(!overviewIntent(q)){
+  noteSource(source,result);
+  if(memoryEvidence(active,result)){noteMemory(active);if(!source)window.fy46Selected={source:'Levensmomenten'};}
  }
- return result;
+ return videoWording(result,source);
 }
 
 function answerOriginal(raw){
@@ -203,6 +239,7 @@ window.fy46Selected=null;
 window.fy50OnlyNew=false;
 let q=norm(raw.trim()).replace(/[!?.,]+$/g,'').replace(/\s+/g,' ').trim();
 if(!q)return 'Typ eerst een vraag.';
+ if(!clarified&&overviewIntent(q)&&! /\buitgebreid\b/.test(q))return recap();
  // V7.4.5: recognize conversation overview intent from topic and discussion cues.
  if(!clarified && /\b(?:onderwerpen|herinneringen|gesprek|gesprekken)\b/.test(q) && /\b(?:besproken|bespraken|gepraat|gesproken|samenvatten|samenvatting)\b/.test(q) && /\b(?:we|wij|ons|onze|samen)\b/.test(q) && /^(?:kun|kan|wil|zou|welke|wat|over welke|geef|vertel|vat)\b/.test(q) && !/\b(?:eerste|laatste|vorige|net|zojuist|uitgebreid|verschil|gemeen)\b/.test(q))q='waar hebben we het over gehad';
  // V7.3.5: normalize equivalent question forms before routing.
@@ -221,7 +258,7 @@ if(!q)return 'Typ eerst een vraag.';
    const resolve=term=>{const k=words(term);const ranked=pool.map(m=>({m,n:k.filter(w=>words(memoryLines(m)[0]||'').includes(w)).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n);return ranked.length&&ranked[0].n!==ranked[1]?.n?ranked[0].m:null;};
    const a=resolve(directional[1]),b=resolve(directional[2]);
    if(!a||!b||a===b)return 'Welke twee verschillende herinneringen bedoel je?';
-   lastComparison=[a,b];remember(a);remember(b);active=a;position=-1;topicContext=null;
+   lastComparison=[a,b];remember(a);remember(b);noteMemory(a);noteMemory(b);active=a;position=-1;topicContext=null;
    const key=line=>{const f=foodObject(line);if(f)return 'eten '+norm(f);return norm(line).replace(/^(?:daarna|vervolgens|toen|eerst|later)\s+/,'').replace(/[.!?]+$/,'');};
    const other=new Set(memoryLines(b).slice(1).map(key));
    const lines=memoryLines(a).slice(1).filter(x=>!other.has(key(x))&&(!/^wat at/.test(q)||foodObject(x)));
@@ -233,12 +270,12 @@ if(!q)return 'Typ eerst een vraag.';
  if(!clarified){
   const clauses=q.split(/\s*(?:[;?]|,\s*(?:en\s+)?|\s+(?:en ook|en|maar))\s*(?=(?:wat|waar|met wie|wie|welke|welk|hoe|wanneer|waarom|van welke|heb je|hebt je|is er|zijn er)\b)/).map(x=>x.trim()).filter(Boolean);
   if(clauses.length>1&&clauses.every(x=>/^(?:wat|waar|met wie|wie|welke|welk|hoe|wanneer|waarom|van welke|heb je|hebt je|is er|zijn er)\b/.test(x))){
-   const out=[];let previous='';const contexts=[], sources=[]; let videoSource=null;
+   const out=[];let previous='';const contexts=[], sources=[]; let videoSource=null,videoOnlyNew=false;
    for(let part of clauses){
     window.fy46Selected=null; window.fy50OnlyNew=false;
     const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
     const k=words(part);const ranked=pool.map(m=>({m,n:k.filter(w=>words(memoryLines(m)[0]||'').includes(w)).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n);
-    if(ranked.length&&ranked[0].n!==ranked[1]?.n){if(active!==ranked[0].m){active=ranked[0].m;position=-1;topicContext=null;}remember(active);}
+    if(ranked.length&&ranked[0].n!==ranked[1]?.n){if(active!==ranked[0].m){active=ranked[0].m;position=-1;topicContext=null;}}
     let result=null;
     if(/^welke dieren zag (?:je|jij|jullie) (?:nadat|na|voordat|voor)\b/.test(part)){result=answerCore(part);}else if(/^welke dieren\b/.test(part)&&active){
      const lines=memoryLines(active);const animals=lines.map((line,i)=>({line,i})).filter(x=>/\b(?:bekeken|zagen|bezochten|gingen (?:we|wij) naar)\b/i.test(x.line)&&! /\b(dierentuin|park|museum)\b/i.test(x.line));
@@ -246,15 +283,17 @@ if(!q)return 'Typ eerst een vraag.';
      if(hit){position=hit.i;result=hit.line;}else result='Dat zou ik zo even niet weten.';
     }else if(active&&/^wat (?:at|aten)\b/.test(part)){
      const hits=memoryLines(active).filter(x=>foodObject(x));result=hits.length?hits.join(' '):'Dat zou ik zo even niet weten.';if(hits.length)position=memoryLines(active).indexOf(hits.at(-1));
-    }else if(active&&/^welke (?:kleur|smaak)\b/.test(part)){
-     result=answerCore(part,active);
+    }else if(/^(?:welke|wat voor) (?:kleur|smaak)\b/.test(part)){
+     result=answerCore(part);
     }else if(active&&/^wat (?:kocht|kochten)\b/.test(part)){
      const hits=memoryLines(active).filter(x=>/\b(?:kocht|kochten|gekocht)\b/i.test(x));result=hits.length===1?hits[0]:'Dat zou ik zo even niet weten.';
     }else result=answerCore(naturalQuestion(part.replace(/^met wie (ging|gingen) (je|jij|jullie|we|wij) daarheen$/,'met wie $1 $2 daar')));
     if(active&&pool.includes(active)){const seen=spoken.get(active)||new Set();for(const line of memoryLines(active))if(result.includes(line))seen.add(line);spoken.set(active,seen);}
+    const life=active&&pool.includes(active)&&memoryEvidence(active,result)?active:null;
+    if(life){remember(life);noteMemory(life);}
     const label=active&&memoryLabel(active);
-    if(label&&/^wat (?:at|aten)\b/.test(part)&&foodClause(active))result=sentence(foodClause(active));
-    if(label&&/^welke (?:kleur|smaak)\b/.test(part)&&result==='Dat zou ik zo even niet weten.'){
+    if(life&&label&&/^wat (?:at|aten)\b/.test(part)&&foodClause(active))result=sentence(foodClause(active));
+    if(/^welke (?:kleur|smaak)\b/.test(part)&&result==='Dat zou ik zo even niet weten.'){
      const subject=part.match(/^welke (kleur|smaak) had (.+?)(?: die | dat |$)/);if(subject)result='Welke '+subject[1]+' '+subject[2].replace(/\b(?:je|jouw)\b/g,'mijn').replace(/\bspanje\b/g,'Spanje').replace(/\bamsterdam\b/g,'Amsterdam').replace(/\brotterdam\b/g,'Rotterdam')+' had, zou ik zo even niet weten.';
     }
     if(label&&/\b(?:nadat|voordat|na het|voor het)\b/.test(part)&&/^(?:Daarna|Daarvoor)\b/.test(result)){
@@ -263,12 +302,13 @@ if(!q)return 'Typ eerst een vraag.';
      else result='Bij '+label+': '+result.charAt(0).toLowerCase()+result.slice(1);
     }
     const selected=window.fy46Selected;
-    if(selected){sources.push(selected);if(window.fy461Videos?.(selected)?.length)videoSource=selected;
-      if(selected.text&&result.includes(selected.text.trim()))noteTopic('source:'+norm(selected.text),selected.text.trim().split(/[.!?\n]/)[0].trim());}
-    if(!out.includes(result)){out.push(result);contexts.push(selected?null:active);}previous=part;
+    if(selected){sources.push(selected);if(window.fy461Videos?.(selected)?.length){videoSource=selected;videoOnlyNew=window.fy50OnlyNew;}noteSource(selected,result);}
+    result=videoWording(result,selected);
+    if(!out.includes(result)){out.push(result);contexts.push(life);}previous=part;
    }
    const mixed=new Set(contexts.filter(Boolean)).size>1;
-   window.fy46Selected=videoSource||sources.at(-1)||null;
+   window.fy46Selected=videoSource||sources.at(-1)||(contexts.some(Boolean)?{source:'Levensmomenten'}:null);
+   window.fy50OnlyNew=videoOnlyNew;
    if(window.fy46Selected)window.fy46Selected={...window.fy46Selected,combinedSources:[...new Set([...contexts.some(Boolean)?['Levensmomenten']:[],...sources.map(x=>x.source)])]};
    return out.map((r,i)=>mixed&&contexts[i]?withContext(contexts[i],r):r).map(r=>/[.!?]$/.test(r)?r:r+'.').join(' ');
   }
@@ -284,7 +324,7 @@ if(!q)return 'Typ eerst een vraag.';
   const multiFood=q.match(/^wat (?:at|aten) (?:je|jij|jullie|we|wij) (.+)$/);
   if(multiFood){const terms=multiFood[1].split(/,\s*|\s+en\s+/).filter(Boolean);if(terms.length>=2&&terms.length<=5){
    const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');const selected=terms.map(term=>{const k=words(term);const ranked=pool.map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);return ranked.length&&ranked[0].n!==ranked[1]?.n?ranked[0].m:null;});
-   if(selected.every(Boolean)&&new Set(selected).size===selected.length){lastComparison=selected.slice();const out=selected.map(m=>{remember(m);const evidence=memoryLines(m).filter(line=>/\b(?:at|aten|eten|gegeten)\b/i.test(line));return (memoryLabel(m)||memoryLines(m)[0]).replace(/^./,c=>c.toUpperCase())+': '+(evidence.join(' ')||'Dat zou ik zo even niet weten.');});active=selected.at(-1);position=-1;topicContext=null;const clauses=selected.map(foodClause);return clauses.every(Boolean)?sentence(joinDutch(clauses.map((x,i)=>i?x.charAt(0).toLowerCase()+x.slice(1):x))):out.join(' ');}
+   if(selected.every(Boolean)&&new Set(selected).size===selected.length){lastComparison=selected.slice();const out=selected.map(m=>{remember(m);noteMemory(m);const evidence=memoryLines(m).filter(line=>/\b(?:at|aten|eten|gegeten)\b/i.test(line));return (memoryLabel(m)||memoryLines(m)[0]).replace(/^./,c=>c.toUpperCase())+': '+(evidence.join(' ')||'Dat zou ik zo even niet weten.');});active=selected.at(-1);position=-1;topicContext=null;const clauses=selected.map(foodClause);return clauses.every(Boolean)?sentence(joinDutch(clauses.map((x,i)=>i?x.charAt(0).toLowerCase()+x.slice(1):x))):out.join(' ');}
    return 'Kun je de gebeurtenissen of plaatsen iets duidelijker noemen?';
   }}
   // Resolve each explicitly named topic independently, including lists of three or more.
@@ -294,7 +334,7 @@ if(!q)return 'Typ eerst een vraag.';
    if(terms.length>=2){
     const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');
     const selected=terms.map(term=>{const k=words(term);const ranked=pool.map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);return ranked.length&&ranked[0].n!==ranked[1]?.n?ranked[0].m:null;});
-    if(selected.every(Boolean)&&new Set(selected).size===selected.length){lastComparison=selected.slice();selected.forEach(remember);active=selected.at(-1);position=-1;topicContext=null;return compareGroup(selected,'same');}
+    if(selected.every(Boolean)&&new Set(selected).size===selected.length){lastComparison=selected.slice();selected.forEach(m=>{remember(m);noteMemory(m);});active=selected.at(-1);position=-1;topicContext=null;return compareGroup(selected,'same');}
     return 'Welke herinneringen bedoel je precies? Noem de gebeurtenissen of plaatsen.';
    }
   }
@@ -306,7 +346,7 @@ if(!q)return 'Typ eerst een vraag.';
    const resolve=term=>{const k=words(term);const ranked=pool.map(m=>({m,n:k.filter(w=>words(m.text).includes(w)).length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);return ranked.length&&ranked[0].n!==ranked[1]?.n?ranked[0].m:null;};
    const a=resolve(comparison[1]), b=resolve(comparison[2]);
    if(!a||!b||a===b)return 'Welke twee verschillende herinneringen wil je vergelijken? Noem beide gebeurtenissen of plaatsen.';
-   lastComparison=[a,b];remember(a);remember(b);active=b;position=-1;topicContext=null;
+   lastComparison=[a,b];remember(a);remember(b);noteMemory(a);noteMemory(b);active=b;position=-1;topicContext=null;
    return compareMemories(a,b,same?'same':different?'different':'both');
   }
  }
@@ -359,7 +399,7 @@ if(/^(?:waar hadden (?:we|wij) het (?:net|zojuist) over|waar hebben (?:we|wij) h
  return recent?'We hadden het net over deze herinnering. '+recent.text.split(/[.!?\n]/)[0].trim()+'.':'We hebben nog geen levensmomenten besproken.';
 }
 if(/^(?:welke herinneringen hebben (?:we|wij) besproken|waar hebben (?:we|wij) het over gehad|over welke herinneringen hebben (?:we|wij) gepraat|wat hebben (?:we|wij) besproken|(?:kun|kan|zou) (?:je|jij) ons gesprek (?:kort )?samenvatten(?: kunnen)?|vat ons gesprek (?:kort )?samen|waar hadden (?:we|wij) het over)$/.test(q)){
- const labels=overview();return labels.length?'We hebben deze onderwerpen besproken: '+labels.join('; ')+'.':'We hebben nog geen levensmomenten besproken.';
+ return recap();
 }
 // V6.6.2: distinguish explicit favorite-detail questions from story recall.
 const favoriteDetail=q.match(/^(?:en )?(?:wat|welk(?:e)?) (?:was|is|waren|zijn) (?:je|jouw) favoriete (restaurant|hotel|strand|gerecht|drankje|winkel|activiteit|plek|kleur|muziek|liedje|film|boek)(?: (.+))?$/);
@@ -456,7 +496,7 @@ if(/\b(film(?:pje)?s?|filmpjes|video(?:s)?|opname(?:s)?)\b/.test(q)&&/\b(zien|be
   if(!x)return 'Ik kan geen unieke interviewvideo over dat onderwerp vinden.';
  }
  const videos=window.fy461Videos?.(x)||[];
- window.fy46Selected=x||null;
+ window.fy46Selected=videos.length?{...x,source:'Interviewantwoorden',combinedSources:['Interviewantwoorden']}:null;
  if(!videos.length)return 'Bij het vorige antwoord is geen beschikbare interviewvideo gevonden.';
  if(/\b(andere|nog een|meer)\b/.test(q)){
  const remaining=videos.filter(row=>!window.fy50Opened?.has(row.id));
@@ -531,7 +571,10 @@ if(topic && !/^(wat leuk|wat grappig|grappig|haha|hahaha|dat is grappig)$/.test(
   topicContext={name,seen:next?[...seen,next.text]:seen};
   if(!next)return 'Over dit onderwerp is geen extra antwoord opgeslagen.';
   window.fy46Selected=next;
-  if(!follow)return next.text;
+  if(!follow){
+   if(/^waarom\b/.test(q)&&! /\b(?:omdat|doordat|want|de reden|vanwege)\b/i.test(next.text))return next.text+' Waarom precies, zou ik zo even niet weten.';
+   return next.text;
+  }
   const prefix={calm:'Er is ook dit antwoord opgeslagen: ',cheerful:'Er is nog een verhaal! ',serious:'Een aanvullend opgeslagen antwoord: '}[styleField.value]||'';
   return prefix+next.text;
  }
@@ -619,10 +662,16 @@ if(afterEvent){
  return 'Dat weet ik eerlijk gezegd niet meer.';
 }
 // Attribute questions require explicit evidence, not merely a matching topic.
-if(active&&/^(?:en )?(?:welke smaak|wat voor smaak|welke kleur|wat voor kleur)\b/.test(q)){
- const attribute=/smaak/.test(q)?'smaak':'kleur';
- const evidence=memoryLines(active).filter(line=>new RegExp('\\b'+attribute+'\\b','i').test(line)&&/\b(was|had|smaakte|kleurde)\b/i.test(line));
- return evidence.length===1?evidence[0]:'Dat zou ik zo even niet weten.';
+if(/^(?:en )?(?:welke smaak|wat voor smaak|welke kleur|wat voor kleur)\b/.test(q)){
+ const attribute=/\bsmaak\b/.test(q)?'smaak':'kleur';
+ const terms=words(q).filter(w=>![attribute,'voor','had','hadden','heeft','smaakte','kleurde','jouw','mijn','welke','welk','waren'].includes(w));
+ const candidates=memories.filter(m=>terms.length&&terms.every(w=>words(m.text).includes(w)));
+ const chosen=terms.length?(candidates.length===1?candidates[0]:candidates.includes(active)?active:null):active;
+ if(!chosen)return 'Dat zou ik zo even niet weten.';
+ if(active!==chosen){active=chosen;position=-1;topicContext=null;}
+ const evidence=memoryLines(chosen).filter(line=>new RegExp('\\b'+attribute+'\\b','i').test(line)&&/\b(was|had|smaakte|kleurde)\b/i.test(line)&&(!terms.length||terms.every(w=>words(line).includes(w))));
+ if(evidence.length===1){remember(chosen);return evidence[0];}
+ return 'Dat zou ik zo even niet weten.';
 }
 // V7.1.2: focused purchase questions within the active memory.
 if(active&&/^(?:en )?wat (?:kocht|kochten) (?:je|jij|jullie|we|wij)(?: (?:daar|toen|daarna|vervolgens|uiteindelijk|tot slot|aan het einde van de dag|aan het eind van de dag))?$/.test(q)){
@@ -679,7 +728,7 @@ position=-1;return active.text;
 }
 ask.onclick=()=>{const q=question.value.trim();reply.textContent=answer(question.value);if(q)lastDialogueAnswer=reply.textContent;window.fy45Source?.(q,reply.textContent);if(q)window.fy44Record?.(q,reply.textContent);};
 window.fy44ResetContext=resetSession;
-window.fy44RestoreContext=questions=>{resetSession();for(const q of questions){lastDialogueAnswer=answer(q);window.fy461Last=window.fy46Selected||null;}};
+window.fy44RestoreContext=items=>{resetSession();for(const item of items){const q=typeof item==='string'?item:item.q;if(!q)continue;if(overviewIntent(q)){lastDialogueAnswer=typeof item==='string'?recap():item.a;continue;}const before=discussed.slice();lastDialogueAnswer=answer(q);window.fy461Last=window.fy46Selected||null;if(typeof item!=='string'){const actual=String(item.a||'');if(actual!==lastDialogueAnswer){discussed=discussed.filter(x=>before.some(y=>y.key===x.key)|| (x.m?memoryEvidence(x.m,actual):norm(actual).includes(norm(x.label))));}lastDialogueAnswer=actual;for(const id of item.openedVideos||[])window.fy50Opened?.add(id);}}};
 question.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ask.click();}});
 const oldGo=window.go;
 window.go=function(){resetSession();return oldGo.apply(this,arguments);};
