@@ -1705,7 +1705,7 @@ footer.textContent=
 })();
 </script>
 
-<script src="brain.js?v=76"></script>
+<script src="brain.js?v=761"></script>
 <script>
 (function(){
 const key='fyTraining27';
@@ -2079,6 +2079,9 @@ function ensureNumbers(){
 ensureNumbers();
 const number=i=>state.meta[i].number;
 function addSession(){state.sessions.push([]);state.meta.push({number:state.nextNumber++});state.current=state.sessions.length-1;}
+// Only an already-open, newest empty conversation may be reused. A legacy
+// empty slot (such as conversation 4) will never become a new numbered session.
+function isNewestBlank(){return active().length===0&&number(state.current)===state.nextNumber-1;}
 
 const panel=document.createElement('div');panel.className='entry';panel.id='fy754History';
 panel.innerHTML='<h3>Mijn gespreksbibliotheek</h3><p class="note">Gesprekken blijven lokaal op dit apparaat.</p><p id="fy44Status" role="status"></p><div id="fy44LatestCard" class="entry"><p class="note">Laatste gesprek</p><p id="fy44LatestInfo"></p><button id="fy44Latest" type="button">Hervat laatste gesprek</button></div><button class="secondary" id="fy44New" type="button">+ Nieuw gesprek</button><label for="fy44Search">Zoek in gesprekken</label><div id="fy756SearchWrap"><input id="fy44Search" type="search" placeholder="Zoek een gesprek…" autocomplete="off"><button id="fy756SearchClear" type="button" aria-label="Wis zoekopdracht" hidden>×</button></div><div class="fy76-tools"><label for="fy76Sort">Sorteren</label><select id="fy76Sort"><option value="recent">Nieuwste eerst</option><option value="oldest">Oudste eerst</option><option value="favorites">Favorieten eerst</option></select><label class="fy76-favFilter"><input id="fy76OnlyFavorites" type="checkbox"> Alleen favorieten</label></div><label for="fy44Select">Kies gesprek</label><select id="fy44Select"></select><p class="note" id="fy76ResultCount" role="status"></p><div id="fy76Cards"></div><div id="fy76Pagination" hidden><button class="secondary" id="fy76Prev" type="button">‹ Vorige</button><span id="fy76PageInfo" class="note"></span><button class="secondary" id="fy76Next" type="button">Volgende ›</button></div><div id="fy76Details" hidden><p class="note" id="fy44SelectedInfo"></p><button class="secondary" id="fy44Rename" type="button" aria-label="Gesprekstitel wijzigen">✎ Titel wijzigen</button><div id="fy44TitleEditor" class="entry" hidden><label for="fy44TitleInput">Gesprekstitel</label><input id="fy44TitleInput" type="text" maxlength="100" placeholder="Geef dit gesprek een titel"><div class="fy755TitleActions"><button id="fy44TitleSave" type="button">Opslaan</button><button id="fy44TitleCancel" class="secondary" type="button">Annuleren</button></div><button id="fy44TitleAuto" class="secondary" type="button">Gebruik automatische titel</button><p class="note" id="fy44TitleStatus" role="status"></p></div><button id="fy44Resume" type="button">Hervat gekozen gesprek</button><details><summary>Vragen en antwoorden teruglezen</summary><div id="fy44List"></div></details><button class="secondary fy76-delete" id="fy76Delete" type="button">Verwijder dit gesprek</button></div><button class="secondary" id="fy44Clear" type="button">Wis gespreksgeschiedenis</button>';
@@ -2088,9 +2091,34 @@ const g=x=>document.getElementById('fy44'+x);
 let editingIndex=null;
 function closeTitleEditor(){editingIndex=null;g('TitleEditor').hidden=true;g('TitleStatus').textContent='';}
 const stamp=n=>Number.isFinite(n)&&n>0?new Date(n).toLocaleString('nl-NL',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'Datum onbekend';
-// V7.5.5: compact local conversation titles, based on the saved dialogue only.
+// V7.6.1: concise, distinct local topics based on saved dialogue only.
 function cleanTitle(text){return String(text||'').replace(/\s+/g,' ').replace(/^[\s.,;:!?–-]+|[\s.,;:!?–-]+$/g,'').trim();}
 function capTitle(text){return text.charAt(0).toLocaleUpperCase('nl')+text.slice(1);}
+// A proper-name prefix may contain multiple words (Den Haag, New York,
+// Costa del Sol, Bergen op Zoom), but not the following lowercase question clause.
+function properPlacePrefix(raw){
+ const t=cleanTitle(raw);
+ const m=t.match(/^([\p{Lu}][\p{L}\p{M}’'-]*(?:\s+(?:(?:van|de|den|der|del|da|di|do|dos|la|le|du|des|op|aan|het|ten|ter)\s+)?[\p{Lu}][\p{L}\p{M}’'-]*)*)/u);
+ return m?m[1]:'';
+}
+function cleanPlace(raw){
+ const t=cleanTitle(raw);
+ // Discard a clear follow-up clause, but keep meaningful multiword places
+ // and actual destinations (including a genuine 'en Portugal' label).
+ const prefix=properPlacePrefix(t);
+ const tail=prefix?t.slice(prefix.length).trim():'';
+ if(prefix&&/^(?:een\s|uit\s|nadat\b|voordat\b|toen\b|daarna\b|na\s|tijdens\s|waarbij\b|waar\b|ging\b|kwam\b|had\b|deed\b|aten\b|met\s)/i.test(tail)&&/\b(?:ging(?:en)?|kwam(?:en)?|deed|deden|was|waren|aten|at|had|hadden|kreeg|zwemmen|gezwommen|eten|ijsje|water|zwembad|daarna)\b/i.test(tail))return prefix;
+ // Older stored topic labels may contain the same action in lowercase.
+ return cleanTitle(t.replace(/\s+(?:een ijsje\b|uit (?:het water|het zwembad|de zee)\b|nadat\b|voordat\b|toen ik\b|na het zwemmen\b|daarna\b).*$/i,''));
+}
+function questionPlace(q){
+ const re=/\b(?:in|naar|op)\s+([\p{Lu}][^?.,;!]*?)(?=[?.,;!]|$)/gu;
+ for(const m of q.matchAll(re)){
+  const place=properPlacePrefix(m[1]);
+  if(place)return place;
+ }
+ return '';
+}
 
 function isRecap(q){
  return /\b(?:samenvatt(?:en|ing)|vat .* samen|waar (?:hebben|hadden) (?:we|wij).*over|wat (?:hebben|hadden) (?:we|wij).*besproken|wat hebben (?:we|wij) gezegd|welke onderwerpen.*besproken)\b/i.test(q);
@@ -2099,15 +2127,15 @@ function labelTopic(text){
  const t=cleanTitle(text);
  if(!t)return '';
  let m;
- if((m=t.match(/^(?:mijn |de )?vakantie(?: (?:in|naar|op) (.+))?$/i)))return 'vakantie'+(m[1]?' in '+m[1]:'');
- if((m=t.match(/^(?:mijn |de )?verjaardag(?: in (.+))?$/i)))return 'verjaardag'+(m[1]?' in '+m[1]:'');
+ if((m=t.match(/^(?:mijn |de )?vakantie(?: (?:in|naar|op) (.+))?$/i)))return 'vakantie'+(m[1]&&cleanPlace(m[1])?' in '+cleanPlace(m[1]):'');
+ if((m=t.match(/^(?:mijn |de )?verjaardag(?: in (.+))?$/i)))return 'verjaardag'+(m[1]&&cleanPlace(m[1])?' in '+cleanPlace(m[1]):'');
  if((m=t.match(/^(?:mijn )?bezoek aan (.+)$/i)))return m[1].replace(/^(?:de |het |een )/i,'');
  if(/\b(?:speelgoedbeer|speelgoedberen|dansende beer)\b/i.test(t))return /\bdansend/i.test(t)?'dansende speelgoedbeer':'speelgoedbeer';
  if(/\b(?:pinguïn\w*|pinguin\w*)\b/i.test(t))return /\bdansend/i.test(t)?'dansende pinguïns':'pinguïns';
  if(/\b(?:humor|woordspelingen)\b/i.test(t))return 'humor';
  if(/\b(?:dierentuin|dierenpark)\b/i.test(t))return 'dierentuin';
- if((m=t.match(/^(?:ik |wij |we )?(?:was|waren) (?:op vakantie|op reis) (?:in|naar|op) (.+)$/i)))return 'vakantie in '+m[1];
- if((m=t.match(/^(?:mijn verjaardag vierde ik|ik vierde mijn verjaardag) in (.+)$/i)))return 'verjaardag in '+m[1];
+ if((m=t.match(/^(?:ik |wij |we )?(?:was|waren) (?:op vakantie|op reis) (?:in|naar|op) (.+)$/i)))return 'vakantie'+(cleanPlace(m[1])?' in '+cleanPlace(m[1]):'');
+ if((m=t.match(/^(?:mijn verjaardag vierde ik|ik vierde mijn verjaardag) in (.+)$/i)))return 'verjaardag'+(cleanPlace(m[1])?' in '+cleanPlace(m[1]):'');
  if((m=t.match(/^(?:ik hou van|ik houd van|ik ben dol op|ik word blij van|ik geniet van|ik vind het leuk om) (.+)$/i)))return m[1];
  if((m=t.match(/^(?:ik ging|we gingen|wij gingen) (?:naar )?(.+)$/i)))return m[1];
  if(/^(?:mijn|onze|een|de|het) /i.test(t))return t.replace(/^(?:mijn|onze|een|de|het) /i,'');
@@ -2116,20 +2144,25 @@ function labelTopic(text){
 function automaticTitle(i){
  const session=state.sessions[i]||[],topics=[];
  const add=raw=>{
-  const label=cleanTitle(raw);if(!label)return;
+  const label=cleanTitle(labelTopic(raw));if(!label)return;
   const base=label.toLocaleLowerCase('nl').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  const same=topics.findIndex(x=>x.key===base||(
-   (/^(?:vakantie|verjaardag|dierentuin)\b/.test(base)&&x.key.split(' ')[0]===base.split(' ')[0])&&
-   (x.key===base.split(' ')[0]||base===base.split(' ')[0])
-  ));
-  if(same>=0){if(label.length>topics[same].label.length)topics[same]={label,key:base};return;}
+  if(topics.some(x=>x.key===base))return;
+  // Prefer a specific topic to a generic one, but keep distinct destinations.
+  const family=key=>/^(vakantie|verjaardag)(?: in .+)?$/.exec(key)?.[1]||
+   (/^(?:dansende )?speelgoedbeer$/.test(key)?'speelgoedbeer':/^(?:dansende )?pinguins$/.test(key)?'pinguins':'');
+  const f=family(base);
+  if(f){
+   if(base===f&&topics.some(x=>family(x.key)===f))return;
+   const generic=topics.findIndex(x=>x.key===f);
+   if(base!==f&&generic>=0){topics[generic]={label,key:base};return;}
+  }
   topics.push({label,key:base});
  };
  for(const item of session){
   if(!item||isRecap(String(item.q||'')))continue;
   if(Array.isArray(item.topics)&&item.topics.length){
    // Snapshots contain evidence-backed labels; not the output of a recap.
-   for(const topic of item.topics){if(topic&&topic.label)add(labelTopic(topic.label));}
+   for(const topic of item.topics){if(topic&&topic.label)add(topic.label);}
    // A saved snapshot is preferable to keyword guesses for this turn.
    continue;
   }
@@ -2139,17 +2172,18 @@ function automaticTitle(i){
   if(!a.trim()||/^(?:dat (?:zou|weet|kan)|ik (?:weet|kan) (?:het |dat )?niet|welke herinnering|welk moment|kun je|typ eerst|we hebben nog geen|hallo)\b/i.test(a.trim()))continue;
   const legacy=a.split(/[.!?\n]/).map(cleanTitle).filter(Boolean);
   for(const sentence of legacy){
-   if(/\b(?:speelgoedbe(?:er|ren)|pingu[iï]n\w*|humor|woordspelingen|dierentuin|dierenpark|op vakantie|verjaardag vierde ik|vierde mijn verjaardag)\b/i.test(sentence))add(labelTopic(sentence));
+   if(/\b(?:speelgoedbe(?:er|ren)|pingu[iï]n\w*|humor|woordspelingen|dierentuin|dierenpark|op vakantie|verjaardag vierde ik|vierde mijn verjaardag)\b/i.test(sentence))add(sentence);
   }
   // Concise place/subject labels for old, successful short answers.
   if(/\bverjaardag\b/i.test(q)&&/\b(?:verjaardag|cadeau\w*|vierde|kreeg|kregen|aten|ging|waren|was)\b/i.test(a)){
    const place=a.match(/\b(?:vierde ik|vierde mijn verjaardag) in ([^.!?]+)/i);
-   add(place?'verjaardag in '+place[1]:'verjaardag');
+   add(place?'verjaardag in '+cleanPlace(place[1]):'verjaardag');
   }
   if(/\b(?:dierentuin|dierenpark)\b/i.test(q)&&/\b(?:dieren\w*|bezochten|bekeken|zag|zagen|aten|kocht|ging|gingen|was|waren)\b/i.test(a))add('dierentuin');
   if((/\b(?:vakantie|reis)\b/i.test(q)||/\b(?:deed|deden|was|waren|at|aten|ging|gingen)\b.*\b(?:in|naar|op) [\p{Lu}]/u.test(q))&&/\b(?:zwemm\w*|ijsje|vakantie|strand|reis|gezwommen)\b/i.test(a)){
-   const place=q.match(/\b(?:in|naar|op) ([\p{Lu}][\p{L}\s-]*?)(?=[?.,;!]|$|\s+en\s+)/u);
-   add(place?'vakantie in '+cleanTitle(place[1]):'vakantie');
+   // Question-derived places are proper-name prefixes, not whole clauses.
+   const place=questionPlace(q);
+   add(place?'vakantie in '+place:'vakantie');
   }
  }
  if(!topics.length){
@@ -2261,7 +2295,7 @@ function restore(greet=false){
 }
 function startNew(){
  closeTitleEditor();
- if(active().length)addSession();
+ if(!isNewestBlank())addSession();
  onlyFavorites.checked=false;
  touch(state.current,true);g('Search').value='';loadedIndex=-1;restore(true);render();status('Nieuw gesprek gestart. Het geheugen van dit gesprek is leeg.');
  // Keep focus on the new active conversation, without opening the previous one.
@@ -2309,8 +2343,9 @@ function deleteSelected(){
  const oldCurrent=state.current,oldLoaded=loadedIndex;
  state.sessions.splice(i,1);state.meta.splice(i,1);
  if(i===oldCurrent){
-  const blank=state.sessions.findIndex(a=>!a.length);
-  if(blank>=0)state.current=blank;else addSession();
+  // A deleted active conversation always gets a fresh, monotonic number.
+  // Leave ALL previously stored empty and nonempty sessions untouched.
+  addSession();
   loadedIndex=-1;restore(true);
  }else{
   state.current=oldCurrent-(i<oldCurrent?1:0);
@@ -2325,7 +2360,7 @@ g('Clear').onclick=()=>{if(confirm('Alle opgeslagen gesprekken wissen?'))clear()
 document.querySelector('#settings button')?.addEventListener('click',clear);
 let wasActive=screen.classList.contains('active');
 new MutationObserver(()=>{const isActive=screen.classList.contains('active');if(isActive&&!wasActive){window.fy461Resume=false;restore();render();status(active().length?'Gesprek '+number(state.current)+' hervat.':'Nieuw gesprek klaar.');}if(!isActive&&wasActive)loadedIndex=-1;wasActive=isActive;}).observe(screen,{attributes:true,attributeFilter:['class']});
-render();document.querySelector('footer').textContent='Forever You · V7.6 · Smart Conversation Library';
+render();document.querySelector('footer').textContent='Forever You · V7.6.1 · Conversation Library Fix';
 })();
 </script>
 <style>
@@ -2395,7 +2430,7 @@ document.querySelector('footer').textContent='Forever You · V5.0.1 · Memory & 
 #back,#fy36Back,button[onclick="returnCreator()"],#fyStudio button[onclick="go('createAvatar')"]{display:none!important}
 #fy52Home{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0 0 8px auto;background:#101c2b;color:#d9b77d;border:1px solid #d9b77d;border-radius:12px}#fy52Home[hidden]{display:none!important}
 </style><script>
-(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V7.6 · Smart Conversation Library';})();
+(function(){const h=document.createElement('button');h.id='fy52Home';h.type='button';h.setAttribute('aria-label','Naar hoofdmenu');h.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>';document.querySelector('main header').after(h);h.onclick=()=>window.go('home');function sync(){const id=document.querySelector('section.active')?.id;h.hidden=!id||id==='home'||id==='welcome';}const go=window.go;window.go=function(){const r=go.apply(this,arguments);sync();return r;};const obs=new MutationObserver(sync);document.querySelectorAll('section').forEach(x=>obs.observe(x,{attributes:true,attributeFilter:['class']}));sync();document.querySelector('footer').textContent='Forever You · V7.6.1 · Conversation Library Fix';})();
 </script>
 <style>
 #fy54QuestionWrap{position:relative;width:100%;display:flow-root}
