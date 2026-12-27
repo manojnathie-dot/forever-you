@@ -262,7 +262,7 @@ transform:scale(.98)
 <option>Dagelijks</option>
 </select>
 </label>
-<p class="note">Er worden geen meldingen verstuurd. Testgegevens bestaan alleen zolang deze pagina open is.</p>
+<p class="note">Er worden geen meldingen verstuurd. Opgeslagen testgegevens blijven lokaal in deze browser.</p>
 <button onclick="data=[];render();go('home')">Wis alle testgegevens</button>
 </section>
 
@@ -1705,7 +1705,7 @@ footer.textContent=
 })();
 </script>
 
-<script src="brain.js?v=761"></script>
+<script src="brain.js?v=77"></script>
 <script>
 (function(){
 const key='fyTraining27';
@@ -2462,6 +2462,100 @@ function sync(){
 }
 const css=document.createElement('style');css.textContent='.fy754PhotoAction[hidden]{display:none!important}.fy754PhotoAction{font-size:14px;margin:6px auto;max-width:240px;padding:8px 12px;text-align:center}';document.head.append(css);
 sync();new MutationObserver(sync).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['src','hidden']});
+})();
+</script>
+<script>
+(function(){
+'use strict';
+const settings=document.getElementById('settings');if(!settings)return;
+// Deliberately limited to the four existing text stores. No media or arbitrary keys.
+const KEYS=['foreverYouMemoryV18','fyConversation44','fyTraining27','fyTraining34'];
+const [MEM,HISTORY,PERSONAL,TRAIN]=KEYS;
+const FORMAT='forever-you-text-backup', TOKEN='fy77BackupBrowser', NOTICE='fy77RestoreNotice', MAX=12*1024*1024;
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const string=x=>typeof x==='string';
+const num=x=>Number.isSafeInteger(x)&&x>=0;
+const positive=x=>Number.isSafeInteger(x)&&x>0&&x<Number.MAX_SAFE_INTEGER-10000;
+const optional=(x,fn)=>x===undefined||x===null||fn(x);
+const dateNum=x=>num(x)&&x<=8640000000000000;
+const fields=(x,allowed)=>obj(x)&&Object.keys(x).every(k=>allowed.includes(k));
+const check=(condition,message)=>{if(!condition)throw Error(message);};
+const textArray=x=>Array.isArray(x)&&x.every(string);
+function historyValid(h){
+ if(!fields(h,['current','sessions','meta','nextNumber'])||!Array.isArray(h.sessions)||!h.sessions.length||h.sessions.length>10000||!num(h.current)||h.current>=h.sessions.length)return false;
+ let n=0;
+ for(const a of h.sessions){if(!Array.isArray(a))return false;n+=a.length;if(n>100000)return false;
+  for(const x of a){if(!fields(x,['q','a','at','topics','source','openedVideos'])||!string(x.q)||!string(x.a)||!optional(x.at,dateNum))return false;
+   if(!optional(x.topics,t=>Array.isArray(t)&&t.every(v=>fields(v,['label','memoryText','key'])&&string(v.label)&&optional(v.memoryText,string)&&optional(v.key,string))))return false;
+   if(!optional(x.source,s=>fields(s,['source','id','title','combinedSources'])&&optional(s.source,string)&&optional(s.id,v=>positive(v)||string(v))&&optional(s.title,string)&&optional(s.combinedSources,textArray)))return false;
+   if(!optional(x.openedVideos,v=>Array.isArray(v)&&v.every(id=>positive(id)||string(id))))return false;
+  }
+ }
+ if(h.meta!==undefined){if(!Array.isArray(h.meta)||h.meta.length!==h.sessions.length)return false;const seen=new Set();for(const m of h.meta){if(!fields(m,['number','created','updated','customTitle','favorite'])||!optional(m.number,positive)||!optional(m.created,dateNum)||!optional(m.updated,dateNum)||!optional(m.customTitle,string)||!optional(m.favorite,v=>typeof v==='boolean'))return false;if(m.number!=null){if(seen.has(m.number))return false;seen.add(m.number);}}if(h.nextNumber!=null&&[...seen].some(n=>n>=h.nextNumber))return false;}
+ return optional(h.nextNumber,positive);
+}
+function valid(key,v){
+ if(key===MEM)return Array.isArray(v)&&v.every(x=>fields(x,['type','text'])&&['moments','future'].includes(x.type)&&string(x.text));
+ if(key===HISTORY)return historyValid(v);
+ if(key===PERSONAL)return fields(v,['Humor','Emoties','Levenslessen','Karakter','Gewoontes'])&&Object.values(v).every(string);
+ return fields(v,['frequency','time','paused','done','extra'])&&['daily','weekly'].includes(v.frequency)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v.time)&&typeof v.paused==='boolean'&&Array.isArray(v.done)&&v.done.every(x=>fields(x,['period','question','answer'])&&string(x.period)&&string(x.question)&&string(x.answer))&&Array.isArray(v.extra)&&v.extra.every(x=>fields(x,['answer'])&&string(x.answer));
+}
+function decode(raw){
+ check(fields(raw,KEYS)&&Object.keys(raw).length===KEYS.length,'De gegevens in dit bestand zijn onvolledig of onbekend.');
+ const data={};for(const k of KEYS){check(own(raw,k),'Een onderdeel ontbreekt.');if(raw[k]===null){data[k]=null;continue;}check(string(raw[k]),'Een onderdeel heeft een verkeerd formaat.');let v;try{v=JSON.parse(raw[k]);}catch(e){throw Error('Een onderdeel bevat ongeldige JSON.');}check(valid(k,v),'Ongeldige of niet-ondersteunde gegevens: '+({[MEM]:'levensmomenten',[HISTORY]:'gesprekken',[PERSONAL]:'persoonlijkheid',[TRAIN]:'opdrachten'}[k])+'.');data[k]=v;}
+ return data;
+}
+function snapshot(){return Object.fromEntries(KEYS.map(k=>[k,localStorage.getItem(k)]));}
+function validateEnvelope(file){
+ check(fields(file,['format','schemaVersion','appVersion','createdAt','browserToken','data'])&&file.format===FORMAT&&file.schemaVersion===1&&file.appVersion==='7.7','Dit is geen ondersteunde Forever You-tekstback-up.');
+ check(string(file.createdAt)&&Number.isFinite(Date.parse(file.createdAt))&&optional(file.browserToken,x=>string(x)&&/^[a-f0-9]{32}$/.test(x)),'De back-upgegevens zijn ongeldig.');
+ return decode(file.data);
+}
+function counts(v){const a=v[MEM]||[],h=v[HISTORY],t=v[TRAIN];return [a.filter(x=>x.type==='moments').length,a.filter(x=>x.type==='future').length,(h?.sessions||[]).filter(s=>s.length).length,(h?.sessions||[]).reduce((sum,s)=>sum+s.length,0),(h?.meta||[]).filter((m,i)=>m.favorite&&h.sessions[i]?.length).length,Object.values(v[PERSONAL]||{}).filter(x=>x.trim()).length,t?.done.length||0,t?.extra.length||0];}
+function token(){let id=localStorage.getItem(TOKEN);if(!id||!/^[a-f0-9]{32}$/.test(id)){id=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem(TOKEN,id);}return id;}
+function sameBrowser(file){return !!file.browserToken&&localStorage.getItem(TOKEN)===file.browserToken;}
+function nextNumber(h){return h?Math.max(h.nextNumber||1,h.sessions.length+1,...(h.meta||[]).map(m=>(m.number||0)+1)):1;}
+function replacement(file,previous,same){
+ const result={...file.data};const restored=decode(result)[HISTORY],old=decode(previous)[HISTORY];
+ if(restored){let changed=false;const next=Math.max(nextNumber(restored),nextNumber(old));if(restored.nextNumber!==next){restored.nextNumber=next;changed=true;}
+  // In another browser, numeric media IDs can point to unrelated videos.
+  // Keep the text and source labels but never reattach foreign media by ID.
+  if(!same)for(const a of restored.sessions)for(const x of a){if(x.source?.source==='Interviewantwoorden'&&own(x.source,'id')){delete x.source.id;changed=true;}if(x.openedVideos?.length){delete x.openedVideos;changed=true;}}
+  if(changed)result[HISTORY]=JSON.stringify(restored);
+ }else if(old){result[HISTORY]=JSON.stringify({current:0,sessions:[[]],meta:[{number:nextNumber(old)}],nextNumber:nextNumber(old)+1});}
+ return result;
+}
+function apply(raw,previous){
+ try{for(const k of KEYS){if(raw[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,raw[k]);}return 'ok';}
+ catch(e){try{for(const k of KEYS)if(localStorage.getItem(k)!==previous[k])localStorage.removeItem(k);for(const k of KEYS)if(previous[k]!==null&&localStorage.getItem(k)!==previous[k])localStorage.setItem(k,previous[k]);return 'rolled-back';}catch(e2){return 'rollback-failed';}}
+}
+const panel=document.createElement('div');panel.className='entry';panel.id='fy77Backup';
+panel.innerHTML=`<h3>Back-up en herstellen</h3><p>Bewaar je fictieve tekstgegevens in een lokaal JSON-bestand.</p><p class="note">Inbegrepen: levensmomenten, oude tekstboodschappen, gesprekken met titels en favorieten, persoonlijkheidsantwoorden, opdrachten en extra verhalen.</p><p class="note">Niet inbegrepen: avatarfoto, video's, interviewantwoorden, geplande toekomstboodschappen, dierbaren en overige avatarinstellingen. Deze blijven bij herstel ongewijzigd. Dit is geen volledige app-back-up.</p><p class="note">Het bestand is niet versleuteld. Gebruik uitsluitend fictieve gegevens. Er wordt niets naar een server gestuurd.</p><button id="fy77Download" type="button">Download tekstback-up</button><button id="fy77Pick" class="secondary" type="button">Kies back-up om te herstellen</button><input id="fy77File" type="file" accept=".json,application/json" hidden><div id="fy77Preview" class="entry" hidden><h3>Controleer je back-up</h3><p id="fy77Date" class="note"></p><div id="fy77Counts"></div><p id="fy77MediaNote" class="note"></p><p>Herstellen vervangt de hierboven getoonde gegevens; het voegt ze niet samen. Bewaar eerst een kopie van je huidige gegevens.</p><label class="fy77Ack"><input id="fy77Ack" type="checkbox"> Ik begrijp dat mijn huidige tekstgegevens worden vervangen en heb mijn back-up veiliggesteld.</label><button id="fy77Restore" type="button" disabled>Herstel deze back-up</button><button id="fy77Cancel" class="secondary" type="button">Annuleren</button></div><p id="fy77Status" class="note" role="status" aria-live="polite"></p>`;
+settings.append(panel); // after existing reset-button bindings: never bind backup buttons to full reset.
+const css=document.createElement('style');css.textContent='#fy77Backup,#fy77Preview{white-space:normal}#fy77Backup h3{margin-top:0;color:#d9b77d}#fy77Preview{background:#172739;border:1px solid #536173;margin-top:12px}#fy77Counts{display:grid;gap:8px}#fy77Counts p{margin:0;font-size:14px}#fy77Counts strong{color:#d9b77d}.fy77Ack{display:flex;align-items:flex-start;gap:10px;font-size:15px;line-height:1.5;margin:12px 0}.fy77Ack input{flex:0 0 24px;width:24px;height:24px;margin:0;accent-color:#d9b77d}#fy77Restore:disabled{opacity:.45;cursor:default}#fy77Status:empty{display:none}';document.head.append(css);
+const g=x=>document.getElementById('fy77'+x),status=x=>{g('Status').textContent=x;};
+let candidate=null,baseline=null,epoch=0;
+function reset(){epoch++;candidate=null;baseline=null;g('File').value='';g('Preview').hidden=true;g('Ack').checked=false;g('Restore').disabled=true;}
+function preview(file,decoded,current){
+ candidate=file;baseline=current;g('Date').textContent='Gemaakt: '+new Date(file.createdAt).toLocaleString('nl-NL');
+ const a=counts(decode(current)),b=counts(decoded);g('Counts').replaceChildren();const labels=['Levensmomenten','Oude tekstboodschappen','Gesprekken met vragen','Vragen en antwoorden','Favoriete gesprekken','Persoonlijkheidsantwoorden','Afgeronde opdrachten','Extra verhalen'];
+ const heading=document.createElement('p');heading.textContent='Nu → Na herstel';g('Counts').append(heading);
+ labels.forEach((label,i)=>{const p=document.createElement('p');const val=document.createElement('strong');val.textContent=a[i]+' → '+b[i];p.append(document.createTextNode(label+': '),val);g('Counts').append(p);});
+ g('MediaNote').textContent=sameBrowser(file)?'Bestaande videokoppelingen blijven bewaard voor zover de originele video nog aanwezig is.':'Deze back-up komt uit een andere of opnieuw ingestelde browser. Oude videokoppelingen in gesprekken worden niet hersteld; de gesprekstekst blijft behouden.';
+ g('Preview').hidden=false;g('Ack').checked=false;g('Restore').disabled=true;status('Bestand gecontroleerd. Er is nog niets gewijzigd.');
+}
+g('Download').onclick=()=>{try{const raw=snapshot();decode(raw);const createdAt=new Date().toISOString();const backup={format:FORMAT,schemaVersion:1,appVersion:'7.7',createdAt,browserToken:token(),data:raw};const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});check(blob.size<=MAX,'Deze back-up is groter dan de ondersteunde 12 MB.');const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Forever_You_Backup_'+createdAt.replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status('Download aangevraagd. Controleer in Bestanden of je JSON-back-up is opgeslagen.');}catch(e){status('Back-up maken mislukt. '+(e.message||'Controleer de lokale opslag.'));}};
+g('Pick').onclick=()=>{reset();status('');g('File').click();};
+g('File').onchange=async()=>{const f=g('File').files?.[0];if(!f)return;const t=++epoch;candidate=null;baseline=null;g('Preview').hidden=true;g('Restore').disabled=true;status('Bestand controleren…');try{check(f.size<=MAX,'Het bestand is te groot (maximaal 12 MB).');let file;try{file=JSON.parse(await f.text());}catch(e){throw Error('Dit bestand bevat geen geldige JSON.');}if(t!==epoch)return;const decoded=validateEnvelope(file),current=snapshot();preview(file,decoded,current);}catch(e){if(t!==epoch)return;reset();status('Back-up niet geopend. '+(e.message||'Ongeldig bestand.')+' Er is niets gewijzigd.');}};
+g('Ack').onchange=()=>{g('Restore').disabled=!candidate||!g('Ack').checked;};
+g('Cancel').onclick=()=>{reset();status('Herstellen geannuleerd. Er is niets gewijzigd.');};
+g('Restore').onclick=()=>{if(!candidate||!g('Ack').checked)return;try{const current=snapshot();if(KEYS.some(k=>current[k]!==baseline[k])){preview(candidate,validateEnvelope(candidate),current);status('De huidige gegevens zijn gewijzigd. Controleer het overzicht opnieuw.');return;}const raw=replacement(candidate,current,sameBrowser(candidate));decode(raw);if(!confirm('Deze back-up herstellen? De huidige geselecteerde tekstgegevens worden vervangen. Foto’s, video’s en andere uitgesloten gegevens blijven ongemoeid.'))return;
+ const result=apply(raw,current);if(result!=='ok'){reset();status(result==='rolled-back'?'Herstellen mislukt. De oorspronkelijke gegevens zijn teruggezet.':'Herstellen mislukt en de oorspronkelijke gegevens konden niet volledig worden teruggezet. Gebruik je veiliggestelde back-up.');if(result==='rollback-failed'){g('Download').disabled=true;g('Pick').disabled=true;}return;}
+ reset();g('Download').disabled=true;g('Pick').disabled=true;status('Back-up hersteld. De app wordt opnieuw geladen…');try{sessionStorage.setItem(NOTICE,'1');}catch(e){}location.reload();
+ }catch(e){status('Herstellen niet uitgevoerd. '+(e.message||'Controleer het bestand.'));}};
+try{if(sessionStorage.getItem(NOTICE)==='1'){sessionStorage.removeItem(NOTICE);if(typeof go==='function')go('settings');status('Back-up hersteld. De geselecteerde tekstgegevens zijn weer beschikbaar.');}}catch(e){}
+document.querySelector('footer').textContent='Forever You · V7.7 · Backup & Restore';
 })();
 </script>
 </body>
