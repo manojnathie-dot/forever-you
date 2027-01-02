@@ -1707,7 +1707,7 @@ footer.textContent=
 })();
 </script>
 
-<script src="brain.js?v=78"></script>
+<script src="brain.js?v=81"></script>
 <script>
 (function(){
 const key='fyTraining27';
@@ -2879,7 +2879,7 @@ async function describe(s,includeBytes=false){
  const manifest={local:s.local,interviews:await list(s.interviews),messages:await list(s.messages)};return {manifest,blobs};
 }
 async function pack(s,now=new Date()){
- const {manifest,blobs}=await describe(s,true);const metadata=encoder.encode(JSON.stringify({format:'forever-you-complete-backup',schemaVersion:1,appVersion:'8.0',createdAt:now.toISOString(),...manifest}));check(metadata.byteLength<=META,'De tekstgegevens zijn te groot voor deze versie.');
+ const {manifest,blobs}=await describe(s,true);const metadata=encoder.encode(JSON.stringify({format:'forever-you-complete-backup',schemaVersion:1,appVersion:'8.1',createdAt:now.toISOString(),...manifest}));check(metadata.byteLength<=META,'De tekstgegevens zijn te groot voor deze versie.');
  const header=new Uint8Array(44);header.set(encoder.encode(MAGIC));new DataView(header.buffer).setUint32(8,metadata.byteLength,true);header.set(hexToBytes(await sha(metadata)),12);
  const blob=new Blob([header,metadata,...blobs],{type:'application/octet-stream'});check(blob.size<=LIMIT,'De volledige back-up is te groot.');return {blob,filename:'Forever_You_Complete_Backup_'+now.toISOString().replace(/[:.]/g,'-')+'.fybackup'};
 }
@@ -2889,7 +2889,7 @@ async function unpack(file){
  const size=new DataView(header.buffer).getUint32(8,true);check(size>0&&size<=META&&44+size<=file.size,'De bestandsstructuur is ongeldig.');
  const manifestBytes=new Uint8Array(await file.slice(44,44+size).arrayBuffer());check(await sha(manifestBytes)===bytesToHex(header.slice(12)),'De back-upgegevens zijn beschadigd.');
  let m;try{m=JSON.parse(decoder.decode(manifestBytes));}catch(e){throw Error('De inhoud van de back-up is ongeldig.');}
- check(fields(m,['format','schemaVersion','appVersion','createdAt','local','interviews','messages'])&&m.format==='forever-you-complete-backup'&&m.schemaVersion===1&&['7.8','7.9','7.9.1','7.9.2','7.9.3','8.0'].includes(m.appVersion)&&string(m.createdAt)&&Number.isFinite(Date.parse(m.createdAt)),'Deze back-upversie wordt niet ondersteund.');
+ check(fields(m,['format','schemaVersion','appVersion','createdAt','local','interviews','messages'])&&m.format==='forever-you-complete-backup'&&m.schemaVersion===1&&['7.8','7.9','7.9.1','7.9.2','7.9.3','8.0','8.1'].includes(m.appVersion)&&string(m.createdAt)&&Number.isFinite(Date.parse(m.createdAt)),'Deze back-upversie wordt niet ondersteund.');
  localValues(m.local);mediaRows(m.interviews,'interviews',true);mediaRows(m.messages,'messages',true);let offset=44+size;
  async function unpackRows(rows){const out=[];for(const r of rows){let video=null;if(r.video){const end=offset+r.video.bytes;check(end<=file.size,'Een video is onvolledig.');const bytes=await window.fy791ReadBytes(file.slice(offset,end,r.video.type));check(await sha(bytes)===r.video.sha256,'De videobytes in deze back-up komen niet overeen met de controlesom.');video=new Blob([bytes],{type:r.video.type});offset=end;}out.push({...r,video});}return out;}
  const s={local:m.local,interviews:await unpackRows(m.interviews),messages:await unpackRows(m.messages)};check(offset===file.size,'Het bestand bevat onverwachte extra gegevens.');return {createdAt:m.createdAt,appVersion:m.appVersion,snapshot:validateSnapshot(s)};
@@ -3036,7 +3036,7 @@ window.addEventListener('storage',e=>{if(e.key!==PENDING)return;if(e.newValue){b
 try{if(localStorage.getItem(PENDING)){tryRecovery();}else{unblock();const text=sessionStorage.getItem(FULLNOTICE);if(text){sessionStorage.removeItem(FULLNOTICE);if(typeof go==='function')go('settings');say(text);}}}catch(e){say('Lokale opslag is niet beschikbaar.');}
 })();
 
-document.querySelector('footer').textContent='Forever You · V8.0 · Smart Memory Manager';
+document.querySelector('footer').textContent='Forever You · V8.1 · Smart Detail Recognition';
 })();
 </script>
 </body>

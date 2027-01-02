@@ -158,6 +158,135 @@ return (options[n%options.length]+(['positive','funny'].includes(kind)?' '+conve
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const stop=new Set('ik je jij de het een was waren is in op te van naar met en wat waar hoe wie wanneer heb heeft ging deed vertel over mij me eens iets jouw jou daarna daar dat dit die toen vervolgens herinnering kreeg krijg gekregen cadeau cadeautje gegeven welk welke favoriete samen oud jaar at aten gegeten voelde gedaan doen gebeurde gebeuren deden gingen jullie wij we er verder ontvang ontving ontvangen'.split(' '));
 const words=s=>norm(s).match(/[a-z0-9]+/g)?.filter(w=>w.length>2&&!stop.has(w))||[];
+// V8.1: extract explicit attributes from the current, independently selected
+// memory. Context selects a story; a matched subject + predicate supplies proof.
+// No assumed facts, guesses, or test-data-specific values.
+const detailUnknown='Dat zou ik zo even niet weten.';
+const detailStop=new Set(('de het een mijn jouw je zijn haar hun onze ons die dat deze dit ik jij jullie we wij er daar toen hier eens nog ook al alweer weet welke welk wat voor van over in op bij tijdens aan met uit naar om en '+
+ 'had hadden heeft hebben heb hebt was waren is zijn ben bent werd werden at aten eet eten gegeten kreeg kregen krijgen gekregen kocht kochten kopen gekocht ontving ontvangen gaf gaven gekregen zag zagen gezien gebruikte gebruikten gebruikt droeg gedragen vond vonden vinden bezocht bezoeken ging gingen gedaan deed deden gekomen gemaakt gevierd vierde') .split(/\s+/));
+const detailTokens=s=>[...new Set((norm(s).match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1&&!detailStop.has(w)))];
+const canonicalDetail=w=>({ijsjes:'ijsje',fietsen:'fiets',autos:'auto',auto:"auto",knuffels:'knuffel',taarten:'taart',pannenkoeken:'pannenkoek',speelgoedberen:'speelgoedbeer'}[w]||w);
+const detailKeys=s=>detailTokens(s).map(canonicalDetail);
+const allDetailKeys=(terms,text)=>{const keys=detailKeys(text);return terms.every(x=>keys.includes(x));};
+const colorBase='(?:rood|rode|blauw|blauwe|groen|groene|geel|gele|oranje|paars|paarse|violet|violette|lila|roze|roze|wit|witte|zwart|zwarte|grijs|grijze|bruin|bruine|beige|creme|cremekleurig|cremekleurige|turquoise|cyaan|magenta|indigo|bordeaux|bordeauxrood|bordeauxrode|goud|gouden|zilver|zilveren|oker|okergeel|okergele|mintgroen|mintgroene|petrol|navy|antraciet|kastanjebruin|kastanjebruine)';
+const colorWord='(?:(?:licht|donker|fel|pastel|helder)[ -]?)?'+colorBase;
+const colorsRE=new RegExp('^'+colorWord+'(?:(?:\\s*,\\s*|\\s+en\\s+|\\s+met\\s+)'+colorWord+')*$');
+const leadingColorRE=new RegExp('^(?:(?:een|de|het|mijn|onze|zijn|haar|die|deze)\\s+)?('+colorWord+')\\s+(.+)$');
+const uncertaintyRE=/\b(?:niet|geen|nooit|onbekend|onduidelijk|onzeker|misschien|waarschijnlijk|mogelijk|vermoedelijk|wellicht|ongeveer|denk|dacht|geloof|vermoed|herinner|weet|wist|of)\b/;
+const detailPrefix=/^(?:(?:en|daarna|vervolgens|toen|later|eerst|uiteindelijk|tot slot|aan het einde van de dag)\s+)+/;
+function detailQuestion(q){
+ let text=q.replace(/^(?:en )?/,'').replace(/^(?:(?:kun|kan|wil|zou) je (?:me |mij )?(?:even )?(?:kunnen )?(?:vertellen|zeggen)|weet je (?:nog|ook))\s+/,'');
+ const a=text.match(/^(?:welke|wat voor(?: een)?) (smaak|kleur)(?:\s+(?:had|hadden|heeft|hebben|was|waren|is|zijn|kreeg|kregen|heeft gekregen))?(?:\s+(.+))?$/)
+   ||text.match(/^wat (?:was|is) (?:de|het) (smaak|kleur) van\s+(.+)$/);
+ const taste=text.match(/^hoe smaakte(?:n)?(?:\s+(.+))?$/);
+ if(!a&&!taste)return null;
+ const attribute=a?a[1]:'smaak';
+ let body=(a?a[2]:taste[1])||'';
+ body=body.replace(/^(?:van)\s+/,'').replace(/\s+(?:ook alweer|ook al weer|nog eens|alweer|precies|alsjeblieft)\s*$/,'');
+ // Separate a noun phrase from an event/place qualifier. Relative clauses are
+ // searchable at story level, never required in the attribute sentence.
+ const boundary=body.search(/\s+(?:die|dat|waarmee|waarvan|in|op|tijdens|bij|voor|aan|uit|naar|van)\s+/);
+ const subject=boundary<0?body:body.slice(0,boundary);
+ const qualifier=boundary<0?'':body.slice(boundary+1);
+ return {attribute,subject:detailKeys(subject),scope:detailKeys(qualifier)};
+}
+function detailClauses(line){
+ // Split only independent clauses, never a list of colours or ingredients.
+ return line.replace(/[.!?]+$/,'').split(/\s*;\s*|\s*,\s*(?=(?:de|het|een|mijn|onze|ik|we|wij)\s)|\s+(?:en|maar)\s+(?=(?:de|het|een|mijn|onze|ik|we|wij)\s+(?:[\p{L}-]+\s+){0,4}(?:had|hadden|was|waren|smaakte|smaakten|kreeg|kregen|kocht|kochten|at|aten)\b)/iu).map(x=>x.trim()).filter(Boolean);
+}
+function cleanDetailValue(s){return s.replace(/^(?:(?:ook|een|de|het)\s+)+/,'').trim();}
+function explicitFlavor(s){
+ const x=cleanDetailValue(s);
+ return !!x&&!uncertaintyRE.test(x)&&!/[?;:]/.test(x)&&! /^(?:smaak|kleur|lekkere?|heerlijke?|vieze?|bijzondere?|goede?|slechte?|normale?|aparte?|sterke?|milde?|onbekende?|anders|iets|niets|veel|weinig|een beetje)(?:\s|$)/.test(x)
+ &&x.split(/\s+/).length<=6&&/^[a-z][a-z -]*$/.test(x);
+}
+function flavorPhrase(s){
+ const v=cleanDetailValue(s);
+ if(!v||uncertaintyRE.test(v))return null;
+ let m=v.match(/^([a-z][a-z-]+)smaak$/);if(m&&explicitFlavor(m[1]))return m[1];
+ m=v.match(/^smaak (?:van|naar) (.+)$/);if(m&&explicitFlavor(m[1]))return m[1];
+ m=v.match(/^([a-z][a-z -]{0,40})\s+smaak$/);if(m&&explicitFlavor(m[1]))return m[1];
+ return null;
+}
+function colorPhrase(s){
+ let v=cleanDetailValue(s).replace(/^kleur\s+/,'').replace(/\s+kleur$/,'');
+ return colorsRE.test(v)?v:null;
+}
+function detailFacts(line,attribute){
+ const facts=[];
+ for(const rawPart of detailClauses(line)){
+  const s=norm(rawPart).replace(detailPrefix,'').trim();
+  if(!s||uncertaintyRE.test(s)||/[?]/.test(rawPart))continue;
+  const add=(subject,value,descriptionOnly=false)=>{
+   const head=subject.split(/\s+(?:die|dat|naast|achter|voor|bij|onder|boven|op|in|van|met|tegen|tussen|waarmee|waarvan)\s+/)[0];
+   if(/\b(?:en|of|maar|zag|kreeg|kocht|ging|at|was|had)\b/.test(head))return;
+   const keys=detailKeys(head);
+   // Pronouns alone are not a sufficiently grounded subject.
+   if(keys.length&&value)facts.push({keys,value,excerpt:sentence(rawPart),descriptionOnly});
+  };
+  let m=s.match(/^(?:de|het) (smaak|kleur) van (.+?) (?:was|waren|is|zijn) (.+)$/);
+  if(m&&m[1]===attribute){
+   add(m[2],attribute==='kleur'?colorPhrase(m[3]):explicitFlavor(m[3])?cleanDetailValue(m[3]):null,true);
+   continue;
+  }
+  m=s.match(/^(.+?) (?:had|hadden|heeft|hebben) (.+)$/);
+  if(m){add(m[1],attribute==='smaak'?flavorPhrase(m[2]):colorPhrase(m[2]),true);}
+  if(attribute==='smaak'){
+   m=s.match(/^(.+?) smaak(?:te|ten|t) naar (.+)$/);
+   if(m)add(m[1],explicitFlavor(m[2])?cleanDetailValue(m[2]):null,true);
+   m=s.match(/^(.+?) (?:had|hadden|heeft|hebben) (?:de |een )?smaak (?:van|naar) (.+)$/);
+   if(m)add(m[1],explicitFlavor(m[2])?cleanDetailValue(m[2]):null,true);
+  }else{
+   m=s.match(/^(.+?) (?:was|waren|is|zijn|werd|werden) (.+)$/);
+   if(m)add(m[1],colorPhrase(m[2]),true);
+  }
+  // Also recognize saved attributes embedded in a direct action: "Ik kreeg
+  // een rode fiets" or "Ik at een ijsje met ...smaak". Keep the evidence verbatim.
+  let action=s.match(/^(?:ik|we|wij) (?:at|aten|eet|eten|kreeg|kregen|kocht|kochten|ontving|ontvingen|zag|zagen|droeg|droegen|had|hadden|heb|hebben)\s+(.+)$/)
+   ||s.match(/^(?:at|aten|kreeg|kregen|kocht|kochten|zag|zagen) (?:ik|we|wij)\s+(.+)$/)
+   ||s.match(/^(?:ik ging|we gingen|wij gingen|ging ik|gingen we|gingen wij)\s+(.+?)\s+(?:eten|kopen|halen)$/);
+  if(action){
+   const parts=action[1].split(/\s+(?:en|maar)\s+(?=(?:een|de|het|mijn|onze|zijn|haar)\s+)/);
+   for(const phrase of parts){
+    if(attribute==='kleur'){
+     const c=phrase.match(leadingColorRE);
+     // A short noun phrase only: do not attribute an adjective to another
+     // object in a longer action or subordinate clause.
+     if(c&&/^[a-z][a-z-]*(?:\s+[a-z][a-z-]*){0,2}$/.test(c[2])&&!/\b(?:met|in|op|naar|van|en|die|dat)\b/.test(c[2]))add(c[2],c[1]);
+    }else{
+     const f=phrase.match(/^(.+?)\s+met\s+(.+)$/);
+     if(f)add(f[1],flavorPhrase(f[2]));
+    }
+   }
+  }
+ }
+ return facts;
+}
+function attributeDescription(line){
+ // A descriptive sentence is not an event in before/after chronology.
+ return ['smaak','kleur'].some(attr=>detailFacts(line,attr).some(x=>x.descriptionOnly));
+}
+function answerDetail(intent,memories,clarified){
+ if(!intent.subject.length)return detailUnknown;
+ const eligible=memories.filter(m=>allDetailKeys(intent.subject,m.text)&&allDetailKeys(intent.scope,m.text));
+ let chosen=null;
+ if(clarified&&eligible.includes(clarified))chosen=clarified;
+ else if(!intent.scope.length&&eligible.includes(active))chosen=active;
+ else if(eligible.length===1)chosen=eligible[0];
+ else if(eligible.length>1)return 'Welke herinnering bedoel je precies?';
+ if(!chosen)return detailUnknown;
+ if(active!==chosen){active=chosen;position=-1;topicContext=null;}
+ remember(chosen);
+ const hits=memoryLines(chosen).flatMap(line=>detailFacts(line,intent.attribute)).filter(f=>intent.subject.every(k=>f.keys.includes(k)));
+ if(!hits.length)return detailUnknown;
+ const values=[...new Set(hits.map(f=>norm(f.value).replace(/\s+/g,' ')))];
+ if(values.length!==1)return 'Er zijn meerdere details opgeslagen. Kun je je vraag specifieker maken?';
+ noteMemory(chosen);
+ window.fy46Selected={source:'Levensmomenten'};
+ // Leave the timeline position unchanged; the statement is not a new event.
+ return hits[0].excerpt;
+}
+
 const rules=[
 [/\b(kreeg|krijg|gekregen|cadeau\w*|gegeven)\b/, /\b(kreeg|kregen|gekregen|cadeau\w*|gegeven)\b/i],
 [/\bmet wie\b/, /\b(samen met|ik was met|ik ging met)\b/i],
@@ -413,6 +542,10 @@ if(/^(?:waar hadden (?:we|wij) het (?:net|zojuist) over|waar hebben (?:we|wij) h
 if(/^(?:welke herinneringen hebben (?:we|wij) besproken|waar hebben (?:we|wij) het over gehad|over welke herinneringen hebben (?:we|wij) gepraat|wat hebben (?:we|wij) besproken|(?:kun|kan|zou) (?:je|jij) ons gesprek (?:kort )?samenvatten(?: kunnen)?|vat ons gesprek (?:kort )?samen|waar hadden (?:we|wij) het over)$/.test(q)){
  return recap();
 }
+// Resolve specific attribute intent before topic and general keyword retrieval.
+const detail=detailQuestion(q);
+if(detail){const pool=data.filter(m=>m.type==='moments'&&typeof m.text==='string');if(active&&!pool.includes(active))reset();return answerDetail(detail,pool,clarified);}
+
 // V6.6.2: distinguish explicit favorite-detail questions from story recall.
 const favoriteDetail=q.match(/^(?:en )?(?:wat|welk(?:e)?) (?:was|is|waren|zijn) (?:je|jouw) favoriete (restaurant|hotel|strand|gerecht|drankje|winkel|activiteit|plek|kleur|muziek|liedje|film|boek)(?: (.+))?$/);
 if(favoriteDetail){
@@ -655,7 +788,7 @@ if(afterEvent){
  const giftReference=/\b(?:cadeau(?:tje)?|geschenk|presentje)\b/.test(event);
  const terms=tokens(event);
  const eligible=m=>(topicMatches.length!==1||m===topicMatches[0])&&(!giftReference||/\b(?:verjaardag|cadeau(?:tje)?|geschenk|presentje)\b/i.test(m.text));
- const locate=m=>eligible(m)?memoryLines(m).map((line,i)=>({line,i})).filter(({line})=>terms.length&&terms.every(t=>tokens(line).includes(t)||(t==='bekijk'&&/\b(?:ging|gingen) (?:we |wij |ik )?naar\b/i.test(line)))):[];
+ const locate=m=>{if(!eligible(m))return [];const hits=memoryLines(m).map((line,i)=>({line,i})).filter(({line})=>terms.length&&terms.every(t=>tokens(line).includes(t)||(t==='bekijk'&&/\b(?:ging|gingen) (?:we |wij |ik )?naar\b/i.test(line))));const events=hits.filter(x=>!attributeDescription(x.line));return events.length?events:[];};
  // Prefer current context; switch only when another memory uniquely contains the event.
  let matches=active?locate(active):[];
  if(!matches.length){
@@ -668,22 +801,12 @@ if(afterEvent){
  if(matches.length>1){pendingMoment={memory:active,direction:direction===1?'na':'voor'};return 'Welk moment bedoel je precies?';}
  if(matches.length===1){
   const i=matches[0].i;
-  if(direction===1&&i+1<parts.length&&timelineMarker.test(parts[i+1])){position=i+1;return parts[i+1];}
-  if(direction===-1&&i>0&&timelineMarker.test(parts[i])){position=i-1;const previous=parts[i-1];return previous.replace(/^(?:Daarna|Vervolgens|Daarop|Later|Toen)\b/i,'Daarvoor');}
+  let next=i+1;while(next<parts.length&&attributeDescription(parts[next]))next++;
+  let previousIndex=i-1;while(previousIndex>=0&&attributeDescription(parts[previousIndex]))previousIndex--;
+  if(direction===1&&next<parts.length&&timelineMarker.test(parts[next])){position=next;return parts[next];}
+  if(direction===-1&&previousIndex>=0&&timelineMarker.test(parts[i])){position=previousIndex;const previous=parts[previousIndex];return previous.replace(/^(?:Daarna|Vervolgens|Daarop|Later|Toen)\b/i,'Daarvoor');}
  }
  return 'Dat weet ik eerlijk gezegd niet meer.';
-}
-// Attribute questions require explicit evidence, not merely a matching topic.
-if(/^(?:en )?(?:welke smaak|wat voor smaak|welke kleur|wat voor kleur)\b/.test(q)){
- const attribute=/\bsmaak\b/.test(q)?'smaak':'kleur';
- const terms=words(q).filter(w=>![attribute,'voor','had','hadden','heeft','smaakte','kleurde','jouw','mijn','welke','welk','waren'].includes(w));
- const candidates=memories.filter(m=>terms.length&&terms.every(w=>words(m.text).includes(w)));
- const chosen=terms.length?(candidates.length===1?candidates[0]:candidates.includes(active)?active:null):active;
- if(!chosen)return 'Dat zou ik zo even niet weten.';
- if(active!==chosen){active=chosen;position=-1;topicContext=null;}
- const evidence=memoryLines(chosen).filter(line=>new RegExp('\\b'+attribute+'\\b','i').test(line)&&/\b(was|had|smaakte|kleurde)\b/i.test(line)&&(!terms.length||terms.every(w=>words(line).includes(w))));
- if(evidence.length===1){remember(chosen);return evidence[0];}
- return 'Dat zou ik zo even niet weten.';
 }
 // V7.1.2: focused purchase questions within the active memory.
 if(active&&/^(?:en )?wat (?:kocht|kochten) (?:je|jij|jullie|we|wij)(?: (?:daar|toen|daarna|vervolgens|uiteindelijk|tot slot|aan het einde van de dag|aan het eind van de dag))?$/.test(q)){
